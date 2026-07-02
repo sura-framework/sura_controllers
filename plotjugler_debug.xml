@@ -1,0 +1,223 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<root>
+ <tabbed_widget parent="main_window" name="Main Window">
+  <Tab tab_name="body_force" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459916" top="0.736141" bottom="-0.149790" right="55.450665"/>
+       <limitY/>
+       <curve color="#1f77b4" name="/cirtesub/controller/body_force/wrench/force/x"/>
+       <curve color="#d62728" name="/cirtesub/controller/body_force/wrench/force/y"/>
+       <curve color="#1ac938" name="/cirtesub/controller/body_force/wrench/force/z"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="0.000000" top="1.000000" bottom="0.000000" right="1.000000"/>
+       <limitY/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="depth_hold" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459925" top="0.806406" bottom="-3.030627" right="55.450699"/>
+       <limitY/>
+       <curve color="#dc0f20" name="/cirtesub/controller/depth_hold/output/force/x"/>
+       <curve color="#00a41a" name="/cirtesub/controller/depth_hold/output/force/y"/>
+       <curve color="#173ecf" name="/cirtesub/controller/depth_hold/output/force/z"/>
+       <curve color="#bd5822" name="/cirtesub/controller/depth_hold/output/torque/x"/>
+       <curve color="#14ff16" name="/cirtesub/controller/depth_hold/output/torque/y"/>
+       <curve color="#16fff0" name="/cirtesub/controller/depth_hold/output/torque/z"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459925" top="0.067891" bottom="-2.605185" right="55.450699"/>
+       <limitY/>
+       <curve color="#1ac938" name="/cirtesub/controller/depth_hold/pid_terms/data[0]"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/depth_hold/pid_terms/data[1]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/depth_hold/pid_terms/data[2]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/depth_hold/pid_terms/data[3]"/>
+       <curve color="#17becf" name="/cirtesub/controller/depth_hold/pid_terms/data[4]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/depth_hold/pid_terms/data[5]"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/depth_hold/pid_terms/data[6]"/>
+       <curve color="#d62728" name="/cirtesub/controller/depth_hold/pid_terms/data[7]"/>
+       <curve color="#1ac938" name="/cirtesub/controller/depth_hold/pid_terms/data[8]"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/depth_hold/pid_terms/data[9]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/depth_hold/pid_terms/data[10]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/depth_hold/pid_terms/data[11]"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="body_velocity" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459786" top="2.287447" bottom="-30.072125" right="55.450820"/>
+       <limitY/>
+       <curve color="#17becf" name="/cirtesub/controller/body_velocity/output/force/x"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/output/force/y"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/output/force/z"/>
+       <curve color="#d62728" name="/cirtesub/controller/body_velocity/output/torque/x"/>
+       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/output/torque/y"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/output/torque/z"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459786" top="2.282944" bottom="-30.068147" right="55.450820"/>
+       <limitY/>
+       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[0]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[1]"/>
+       <curve color="#17becf" name="/cirtesub/controller/body_velocity/pid_terms/data[2]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/pid_terms/data[3]"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/pid_terms/data[4]"/>
+       <curve color="#d62728" name="/cirtesub/controller/body_velocity/pid_terms/data[5]"/>
+       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/pid_terms/data[6]"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/pid_terms/data[7]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[8]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[9]"/>
+       <curve color="#17becf" name="/cirtesub/controller/body_velocity/pid_terms/data[10]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/pid_terms/data[11]"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/pid_terms/data[12]"/>
+       <curve color="#d62728" name="/cirtesub/controller/body_velocity/pid_terms/data[13]"/>
+       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/pid_terms/data[14]"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/pid_terms/data[15]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[16]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[17]"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="task_priority" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="3" sizes="0.333805;0.33239;0.333805">
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459817" top="0.000757" bottom="-0.001551" right="55.450603"/>
+       <limitY/>
+       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/output/generalized_velocity[0]"/>
+       <curve color="#d62728" name="/cirtesub/controller/task_priority/output/generalized_velocity[1]"/>
+       <curve color="#1ac938" name="/cirtesub/controller/task_priority/output/generalized_velocity[2]"/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/output/generalized_velocity[3]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/output/generalized_velocity[4]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/task_priority/output/generalized_velocity[5]"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459817" top="0.100000" bottom="-0.100000" right="55.450603"/>
+       <limitY/>
+       <curve color="#17becf" name="/cirtesub/controller/task_priority/output/generalized_velocity[6]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/output/generalized_velocity[7]"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/output/generalized_velocity[8]"/>
+       <curve color="#d62728" name="/cirtesub/controller/task_priority/output/generalized_velocity[9]"/>
+       <curve color="#1ac938" name="/cirtesub/controller/task_priority/output/generalized_velocity[10]"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459817" top="0.100000" bottom="-0.100000" right="55.450603"/>
+       <limitY/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/output/generalized_velocity[11]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/output/generalized_velocity[12]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/task_priority/output/generalized_velocity[13]"/>
+       <curve color="#17becf" name="/cirtesub/controller/task_priority/output/generalized_velocity[14]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/output/generalized_velocity[15]"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="left_pose" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="3" sizes="0.333805;0.33239;0.333805">
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459728" top="3.075024" bottom="-0.075333" right="55.450564"/>
+       <limitY/>
+       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/x"/>
+       <curve color="#d62728" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/y"/>
+       <curve color="#1ac938" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/z"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="5.459728" top="0.061809" bottom="-0.003707" right="55.450564"/>
+       <limitY/>
+       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[0]"/>
+       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[1]"/>
+       <curve color="#9467bd" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[2]"/>
+       <curve color="#17becf" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[3]"/>
+       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[4]"/>
+       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[5]"/>
+      </plot>
+     </DockArea>
+     <DockArea name="...">
+      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
+       <range left="0.000000" top="1.000000" bottom="0.000000" right="1.000000"/>
+       <limitY/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <currentTabIndex index="4"/>
+ </tabbed_widget>
+ <use_relative_time_offset enabled="1"/>
+ <!-- - - - - - - - - - - - - - - -->
+ <!-- - - - - - - - - - - - - - - -->
+ <Plugins>
+  <plugin ID="DataLoad CSV">
+   <parameters time_axis="" delimiter="0"/>
+  </plugin>
+  <plugin ID="DataLoad MCAP"/>
+  <plugin ID="DataLoad ROS2 bags">
+   <use_header_stamp value="false"/>
+   <discard_large_arrays value="true"/>
+   <max_array_size value="100"/>
+   <boolean_strings_to_number value="true"/>
+   <remove_suffix_from_strings value="true"/>
+   <selected_topics value=""/>
+  </plugin>
+  <plugin ID="DataLoad ULog"/>
+  <plugin ID="ROS2 Topic Subscriber">
+   <use_header_stamp value="false"/>
+   <discard_large_arrays value="true"/>
+   <max_array_size value="100"/>
+   <boolean_strings_to_number value="true"/>
+   <remove_suffix_from_strings value="true"/>
+   <selected_topics value="/cirtesub/alpha/joint_states;/cirtesub/controller/alpha_left_cartesian_velocity_controller/end_effector_pose;/cirtesub/controller/alpha_left_cartesian_velocity_controller/twist;/cirtesub/controller/alpha_left_forward_velocity_controller/commands;/cirtesub/controller/alpha_left_joint_trajectory_controller/joint_trajectory;/cirtesub/controller/alpha_right_cartesian_velocity_controller/end_effector_pose;/cirtesub/controller/alpha_right_cartesian_velocity_controller/twist;/cirtesub/controller/body_force/command;/cirtesub/controller/body_force/output;/cirtesub/controller/body_force/wrench;/cirtesub/controller/body_velocity/output;/cirtesub/controller/body_velocity/pid_terms;/cirtesub/controller/body_velocity/setpoint;/cirtesub/controller/depth_hold/feedforward;/cirtesub/controller/depth_hold/output;/cirtesub/controller/depth_hold/pid_terms;/cirtesub/controller/depth_hold/set_point;/cirtesub/controller/task_priority/output;/cirtesub/controller/task_priority/tasks/base_pose/state;/cirtesub/controller/task_priority/tasks/base_pose/target;/cirtesub/controller/task_priority/tasks/base_yaw/state;/cirtesub/controller/task_priority/tasks/joint_limits/state;/cirtesub/controller/task_priority/tasks/left_arm_nominal/joint_target;/cirtesub/controller/task_priority/tasks/left_arm_nominal/state;/cirtesub/controller/task_priority/tasks/left_pose/state;/cirtesub/controller/task_priority/tasks/left_pose/target;/cirtesub/controller/task_priority/tasks/right_arm_nominal/joint_target;/cirtesub/controller/task_priority/tasks/right_arm_nominal/state;/cirtesub/controller/task_priority/tasks/right_pose/state;/cirtesub/controller/task_priority/tasks/right_pose/target"/>
+  </plugin>
+  <plugin ID="UDP Server"/>
+  <plugin ID="WebSocket Server"/>
+  <plugin ID="ZMQ Subscriber"/>
+  <plugin ID="Fast Fourier Transform"/>
+  <plugin ID="Quaternion to RPY"/>
+  <plugin ID="Reactive Script Editor">
+   <library code="--[[ Helper function to create a series from arrays&#xa;&#xa; new_series: a series previously created with ScatterXY.new(name)&#xa; prefix:     prefix of the timeseries, before the index of the array&#xa; suffix_X:   suffix to complete the name of the series containing the X value. If [nil], use the index of the array.&#xa; suffix_Y:   suffix to complete the name of the series containing the Y value&#xa; timestamp:   usually the tracker_time variable&#xa;              &#xa; Example:&#xa; &#xa; Assuming we have multiple series in the form:&#xa; &#xa;   /trajectory/node.{X}/position/x&#xa;   /trajectory/node.{X}/position/y&#xa;   &#xa; where {N} is the index of the array (integer). We can create a reactive series from the array with:&#xa; &#xa;   new_series = ScatterXY.new(&quot;my_trajectory&quot;) &#xa;   CreateSeriesFromArray( new_series, &quot;/trajectory/node&quot;, &quot;position/x&quot;, &quot;position/y&quot;, tracker_time );&#xa;--]]&#xa;&#xa;function CreateSeriesFromArray( new_series, prefix, suffix_X, suffix_Y, timestamp )&#xa;  &#xa;  --- clear previous values&#xa;  new_series:clear()&#xa;  &#xa;  --- Append points to new_series&#xa;  index = 0&#xa;  while(true) do&#xa;&#xa;    x = index;&#xa;    -- if not nil, get the X coordinate from a series&#xa;    if suffix_X ~= nil then &#xa;      series_x = TimeseriesView.find( string.format( &quot;%s.%d/%s&quot;, prefix, index, suffix_X) )&#xa;      if series_x == nil then break end&#xa;      x = series_x:atTime(timestamp)&#x9; &#xa;    end&#xa;    &#xa;    series_y = TimeseriesView.find( string.format( &quot;%s.%d/%s&quot;, prefix, index, suffix_Y) )&#xa;    if series_y == nil then break end &#xa;    y = series_y:atTime(timestamp)&#xa;    &#xa;    new_series:push_back(x,y)&#xa;    index = index+1&#xa;  end&#xa;end&#xa;&#xa;--[[ Similar to the built-in function GetSeriesNames(), but select only the names with a give prefix. --]]&#xa;&#xa;function GetSeriesNamesByPrefix(prefix)&#xa;  -- GetSeriesNames(9 is a built-in function&#xa;  all_names = GetSeriesNames()&#xa;  filtered_names = {}&#xa;  for i, name in ipairs(all_names)  do&#xa;    -- check the prefix&#xa;    if name:find(prefix, 1, #prefix) then&#xa;      table.insert(filtered_names, name);&#xa;    end&#xa;  end&#xa;  return filtered_names&#xa;end&#xa;&#xa;--[[ Modify an existing series, applying offsets to all their X and Y values&#xa;&#xa; series: an existing timeseries, obtained with TimeseriesView.find(name)&#xa; delta_x: offset to apply to each x value&#xa; delta_y: offset to apply to each y value &#xa;  &#xa;--]]&#xa;&#xa;function ApplyOffsetInPlace(series, delta_x, delta_y)&#xa;  -- use C++ indices, not Lua indices&#xa;  for index=0, series:size()-1 do&#xa;    x,y = series:at(index)&#xa;    series:set(index, x + delta_x, y + delta_y)&#xa;  end&#xa;end&#xa;"/>
+   <scripts/>
+  </plugin>
+  <plugin ID="CSV Exporter"/>
+  <plugin ID="ROS2 Topic Re-Publisher"/>
+ </Plugins>
+ <!-- - - - - - - - - - - - - - - -->
+ <previouslyLoaded_Datafiles/>
+ <previouslyLoaded_Streamer name="ROS2 Topic Subscriber"/>
+ <!-- - - - - - - - - - - - - - - -->
+ <customMathEquations/>
+ <snippets/>
+ <!-- - - - - - - - - - - - - - - -->
+</root>
+
