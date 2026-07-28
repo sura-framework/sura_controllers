@@ -1,21 +1,21 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <root>
- <tabbed_widget parent="main_window" name="Main Window">
+ <tabbed_widget name="Main Window" parent="main_window">
   <Tab tab_name="body_force" containers="1">
    <Container>
-    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+    <DockSplitter orientation="-" sizes="0.5;0.5" count="2">
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459916" top="0.736141" bottom="-0.149790" right="55.450665"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-74.750000" right="272.160982" left="0.000122" top="124.750000"/>
        <limitY/>
-       <curve color="#1f77b4" name="/cirtesub/controller/body_force/wrench/force/x"/>
-       <curve color="#d62728" name="/cirtesub/controller/body_force/wrench/force/y"/>
-       <curve color="#1ac938" name="/cirtesub/controller/body_force/wrench/force/z"/>
+       <curve name="/cirtesub/controller/body_force/wrench/force/x" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/body_force/wrench/force/y" color="#d62728"/>
+       <curve name="/cirtesub/controller/body_force/wrench/force/z" color="#1ac938"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="0.000000" top="1.000000" bottom="0.000000" right="1.000000"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="0.000000" right="1.000000" left="0.000000" top="1.000000"/>
        <limitY/>
       </plot>
      </DockArea>
@@ -24,35 +24,89 @@
   </Tab>
   <Tab tab_name="depth_hold" containers="1">
    <Container>
-    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+    <DockSplitter orientation="-" sizes="0.5;0.5" count="2">
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459925" top="0.806406" bottom="-3.030627" right="55.450699"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-40.621290" right="272.160276" left="0.000000" top="65.053896"/>
        <limitY/>
-       <curve color="#dc0f20" name="/cirtesub/controller/depth_hold/output/force/x"/>
-       <curve color="#00a41a" name="/cirtesub/controller/depth_hold/output/force/y"/>
-       <curve color="#173ecf" name="/cirtesub/controller/depth_hold/output/force/z"/>
-       <curve color="#bd5822" name="/cirtesub/controller/depth_hold/output/torque/x"/>
-       <curve color="#14ff16" name="/cirtesub/controller/depth_hold/output/torque/y"/>
-       <curve color="#16fff0" name="/cirtesub/controller/depth_hold/output/torque/z"/>
+       <curve name="/cirtesub/controller/depth_hold/output/force/x" color="#dc0f20"/>
+       <curve name="/cirtesub/controller/depth_hold/output/force/y" color="#00a41a"/>
+       <curve name="/cirtesub/controller/depth_hold/output/force/z" color="#173ecf"/>
+       <curve name="/cirtesub/controller/depth_hold/output/torque/x" color="#bd5822"/>
+       <curve name="/cirtesub/controller/depth_hold/output/torque/y" color="#14ff16"/>
+       <curve name="/cirtesub/controller/depth_hold/output/torque/z" color="#16fff0"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459925" top="0.067891" bottom="-2.605185" right="55.450699"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-33.145147" right="272.160276" left="0.000000" top="33.262626"/>
        <limitY/>
-       <curve color="#1ac938" name="/cirtesub/controller/depth_hold/pid_terms/data[0]"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/depth_hold/pid_terms/data[1]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/depth_hold/pid_terms/data[2]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/depth_hold/pid_terms/data[3]"/>
-       <curve color="#17becf" name="/cirtesub/controller/depth_hold/pid_terms/data[4]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/depth_hold/pid_terms/data[5]"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/depth_hold/pid_terms/data[6]"/>
-       <curve color="#d62728" name="/cirtesub/controller/depth_hold/pid_terms/data[7]"/>
-       <curve color="#1ac938" name="/cirtesub/controller/depth_hold/pid_terms/data[8]"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/depth_hold/pid_terms/data[9]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/depth_hold/pid_terms/data[10]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/depth_hold/pid_terms/data[11]"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[0]" color="#1ac938"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[1]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[2]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[3]" color="#9467bd"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[4]" color="#17becf"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[5]" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[6]" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[7]" color="#d62728"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[8]" color="#1ac938"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[9]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[10]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/depth_hold/pid_terms/data[11]" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="tab2" containers="1">
+   <Container>
+    <DockSplitter orientation="-" sizes="0.5;0.5" count="2">
+     <DockSplitter orientation="|" sizes="0.5;0.5" count="2">
+      <DockArea name="...">
+       <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+        <range bottom="-0.281924" right="272.173414" left="0.012920" top="0.110919"/>
+        <limitY/>
+        <curve name="/cirtesub/controller/depth_hold/set_point/rpy/x" color="#1f77b4"/>
+        <curve name="/cirtesub/navigator/navigation/rpy/x" color="#9467bd"/>
+       </plot>
+      </DockArea>
+      <DockArea name="...">
+       <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+        <range bottom="-0.221389" right="272.173414" left="0.012920" top="0.201162"/>
+        <limitY/>
+        <curve name="/cirtesub/controller/depth_hold/set_point/rpy/y" color="#d62728"/>
+        <curve name="/cirtesub/navigator/navigation/rpy/y" color="#17becf"/>
+       </plot>
+      </DockArea>
+     </DockSplitter>
+     <DockSplitter orientation="|" sizes="0.5;0.5" count="2">
+      <DockArea name="...">
+       <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+        <range bottom="-3.297860" right="272.173414" left="0.012920" top="3.298538"/>
+        <limitY/>
+        <curve name="/cirtesub/controller/depth_hold/set_point/rpy/z" color="#1ac938"/>
+        <curve name="/cirtesub/navigator/navigation/rpy/z" color="#bcbd22"/>
+       </plot>
+      </DockArea>
+      <DockArea name="...">
+       <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+        <range bottom="-0.188989" right="272.173414" left="0.012920" top="1.117592"/>
+        <limitY/>
+        <curve name="/cirtesub/controller/depth_hold/set_point/position/z" color="#ff7f0e"/>
+        <curve name="/cirtesub/navigator/navigation/position/position/z" color="#f14cc1"/>
+       </plot>
+      </DockArea>
+     </DockSplitter>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="tab3" containers="1">
+   <Container>
+    <DockSplitter orientation="-" sizes="1" count="1">
+     <DockArea name="...">
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="0.000000" right="1.000000" left="0.000000" top="1.000000"/>
+       <limitY/>
       </plot>
      </DockArea>
     </DockSplitter>
@@ -60,41 +114,41 @@
   </Tab>
   <Tab tab_name="body_velocity" containers="1">
    <Container>
-    <DockSplitter orientation="-" count="2" sizes="0.5;0.5">
+    <DockSplitter orientation="-" sizes="0.5;0.5" count="2">
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459786" top="2.287447" bottom="-30.072125" right="55.450820"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#17becf" name="/cirtesub/controller/body_velocity/output/force/x"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/output/force/y"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/output/force/z"/>
-       <curve color="#d62728" name="/cirtesub/controller/body_velocity/output/torque/x"/>
-       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/output/torque/y"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/output/torque/z"/>
+       <curve name="/cirtesub/controller/body_velocity/output/force/x" color="#17becf"/>
+       <curve name="/cirtesub/controller/body_velocity/output/force/y" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/body_velocity/output/force/z" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/body_velocity/output/torque/x" color="#d62728"/>
+       <curve name="/cirtesub/controller/body_velocity/output/torque/y" color="#1ac938"/>
+       <curve name="/cirtesub/controller/body_velocity/output/torque/z" color="#ff7f0e"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459786" top="2.282944" bottom="-30.068147" right="55.450820"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[0]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[1]"/>
-       <curve color="#17becf" name="/cirtesub/controller/body_velocity/pid_terms/data[2]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/pid_terms/data[3]"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/pid_terms/data[4]"/>
-       <curve color="#d62728" name="/cirtesub/controller/body_velocity/pid_terms/data[5]"/>
-       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/pid_terms/data[6]"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/pid_terms/data[7]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[8]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[9]"/>
-       <curve color="#17becf" name="/cirtesub/controller/body_velocity/pid_terms/data[10]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/body_velocity/pid_terms/data[11]"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/body_velocity/pid_terms/data[12]"/>
-       <curve color="#d62728" name="/cirtesub/controller/body_velocity/pid_terms/data[13]"/>
-       <curve color="#1ac938" name="/cirtesub/controller/body_velocity/pid_terms/data[14]"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/body_velocity/pid_terms/data[15]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/body_velocity/pid_terms/data[16]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/body_velocity/pid_terms/data[17]"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[0]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[1]" color="#9467bd"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[2]" color="#17becf"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[3]" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[4]" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[5]" color="#d62728"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[6]" color="#1ac938"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[7]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[8]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[9]" color="#9467bd"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[10]" color="#17becf"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[11]" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[12]" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[13]" color="#d62728"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[14]" color="#1ac938"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[15]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[16]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/body_velocity/pid_terms/data[17]" color="#9467bd"/>
       </plot>
      </DockArea>
     </DockSplitter>
@@ -102,39 +156,39 @@
   </Tab>
   <Tab tab_name="task_priority" containers="1">
    <Container>
-    <DockSplitter orientation="-" count="3" sizes="0.333805;0.33239;0.333805">
+    <DockSplitter orientation="-" sizes="0.333805;0.33239;0.333805" count="3">
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459817" top="0.000757" bottom="-0.001551" right="55.450603"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/output/generalized_velocity[0]"/>
-       <curve color="#d62728" name="/cirtesub/controller/task_priority/output/generalized_velocity[1]"/>
-       <curve color="#1ac938" name="/cirtesub/controller/task_priority/output/generalized_velocity[2]"/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/output/generalized_velocity[3]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/output/generalized_velocity[4]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/task_priority/output/generalized_velocity[5]"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[0]" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[1]" color="#d62728"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[2]" color="#1ac938"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[3]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[4]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[5]" color="#9467bd"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459817" top="0.100000" bottom="-0.100000" right="55.450603"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#17becf" name="/cirtesub/controller/task_priority/output/generalized_velocity[6]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/output/generalized_velocity[7]"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/output/generalized_velocity[8]"/>
-       <curve color="#d62728" name="/cirtesub/controller/task_priority/output/generalized_velocity[9]"/>
-       <curve color="#1ac938" name="/cirtesub/controller/task_priority/output/generalized_velocity[10]"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[6]" color="#17becf"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[7]" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[8]" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[9]" color="#d62728"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[10]" color="#1ac938"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459817" top="0.100000" bottom="-0.100000" right="55.450603"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/output/generalized_velocity[11]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/output/generalized_velocity[12]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/task_priority/output/generalized_velocity[13]"/>
-       <curve color="#17becf" name="/cirtesub/controller/task_priority/output/generalized_velocity[14]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/output/generalized_velocity[15]"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[11]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[12]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[13]" color="#9467bd"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[14]" color="#17becf"/>
+       <curve name="/cirtesub/controller/task_priority/output/generalized_velocity[15]" color="#bcbd22"/>
       </plot>
      </DockArea>
     </DockSplitter>
@@ -142,38 +196,38 @@
   </Tab>
   <Tab tab_name="left_pose" containers="1">
    <Container>
-    <DockSplitter orientation="-" count="3" sizes="0.333805;0.33239;0.333805">
+    <DockSplitter orientation="-" sizes="0.333805;0.33239;0.333805" count="3">
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459728" top="3.075024" bottom="-0.075333" right="55.450564"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/x"/>
-       <curve color="#d62728" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/y"/>
-       <curve color="#1ac938" name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/z"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/x" color="#1f77b4"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/y" color="#d62728"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/frame_pose/position/z" color="#1ac938"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="5.459728" top="0.061809" bottom="-0.003707" right="55.450564"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="-0.100000" right="0.000000" left="0.000000" top="0.100000"/>
        <limitY/>
-       <curve color="#ff7f0e" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[0]"/>
-       <curve color="#f14cc1" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[1]"/>
-       <curve color="#9467bd" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[2]"/>
-       <curve color="#17becf" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[3]"/>
-       <curve color="#bcbd22" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[4]"/>
-       <curve color="#1f77b4" name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[5]"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[0]" color="#ff7f0e"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[1]" color="#f14cc1"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[2]" color="#9467bd"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[3]" color="#17becf"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[4]" color="#bcbd22"/>
+       <curve name="/cirtesub/controller/task_priority/tasks/left_pose/state/error[5]" color="#1f77b4"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot flip_x="false" mode="TimeSeries" line_width="1.0" flip_y="false">
-       <range left="0.000000" top="1.000000" bottom="0.000000" right="1.000000"/>
+      <plot mode="TimeSeries" flip_y="false" line_width="1.0" flip_x="false">
+       <range bottom="0.000000" right="1.000000" left="0.000000" top="1.000000"/>
        <limitY/>
       </plot>
      </DockArea>
     </DockSplitter>
    </Container>
   </Tab>
-  <currentTabIndex index="4"/>
+  <currentTabIndex index="3"/>
  </tabbed_widget>
  <use_relative_time_offset enabled="1"/>
  <!-- - - - - - - - - - - - - - - -->
@@ -198,7 +252,7 @@
    <max_array_size value="100"/>
    <boolean_strings_to_number value="true"/>
    <remove_suffix_from_strings value="true"/>
-   <selected_topics value="/cirtesub/alpha/joint_states;/cirtesub/controller/alpha_left_cartesian_velocity_controller/end_effector_pose;/cirtesub/controller/alpha_left_cartesian_velocity_controller/twist;/cirtesub/controller/alpha_left_forward_velocity_controller/commands;/cirtesub/controller/alpha_left_joint_trajectory_controller/joint_trajectory;/cirtesub/controller/alpha_right_cartesian_velocity_controller/end_effector_pose;/cirtesub/controller/alpha_right_cartesian_velocity_controller/twist;/cirtesub/controller/body_force/command;/cirtesub/controller/body_force/output;/cirtesub/controller/body_force/wrench;/cirtesub/controller/body_velocity/output;/cirtesub/controller/body_velocity/pid_terms;/cirtesub/controller/body_velocity/setpoint;/cirtesub/controller/depth_hold/feedforward;/cirtesub/controller/depth_hold/output;/cirtesub/controller/depth_hold/pid_terms;/cirtesub/controller/depth_hold/set_point;/cirtesub/controller/task_priority/output;/cirtesub/controller/task_priority/tasks/base_pose/state;/cirtesub/controller/task_priority/tasks/base_pose/target;/cirtesub/controller/task_priority/tasks/base_yaw/state;/cirtesub/controller/task_priority/tasks/joint_limits/state;/cirtesub/controller/task_priority/tasks/left_arm_nominal/joint_target;/cirtesub/controller/task_priority/tasks/left_arm_nominal/state;/cirtesub/controller/task_priority/tasks/left_pose/state;/cirtesub/controller/task_priority/tasks/left_pose/target;/cirtesub/controller/task_priority/tasks/right_arm_nominal/joint_target;/cirtesub/controller/task_priority/tasks/right_arm_nominal/state;/cirtesub/controller/task_priority/tasks/right_pose/state;/cirtesub/controller/task_priority/tasks/right_pose/target"/>
+   <selected_topics value="/cirtesub/controller/alpha_left_cartesian_velocity_controller/twist;/cirtesub/controller/alpha_left_forward_velocity_controller/commands;/cirtesub/controller/alpha_right_cartesian_velocity_controller/twist;/cirtesub/controller/body_force/command;/cirtesub/controller/body_force/output;/cirtesub/controller/body_force/wrench;/cirtesub/controller/body_velocity/output;/cirtesub/controller/body_velocity/pid_terms;/cirtesub/controller/body_velocity/setpoint;/cirtesub/controller/depth_hold/feedforward;/cirtesub/controller/depth_hold/output;/cirtesub/controller/depth_hold/set_point;/cirtesub/navigator/navigation;/cirtesub/controller/depth_hold/pid_terms"/>
   </plugin>
   <plugin ID="UDP Server"/>
   <plugin ID="WebSocket Server"/>

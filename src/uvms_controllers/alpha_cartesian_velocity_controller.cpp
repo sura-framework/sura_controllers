@@ -722,16 +722,22 @@ bool AlphaCartesianVelocityController::validateParameters() const
       "Parameter 'end_effector_pose_publish_rate' must be zero or positive");
     return false;
   }
-  if (angular_y_joint_.empty() || angular_z_joint_.empty()) {
+  if (angular_z_joint_.empty()) {
     RCLCPP_ERROR(
       get_node()->get_logger(),
-      "Parameters 'angular_y_joint' and 'angular_z_joint' are required");
+      "Parameter 'angular_z_joint' is required");
     return false;
   }
-  if (!containsName(joints_, angular_y_joint_) || !containsName(joints_, angular_z_joint_)) {
+  if (!angular_y_joint_.empty() && !containsName(joints_, angular_y_joint_)) {
     RCLCPP_ERROR(
       get_node()->get_logger(),
-      "Angular mapping joints must be included in parameter 'joints'");
+      "Parameter 'angular_y_joint' must be empty or included in parameter 'joints'");
+    return false;
+  }
+  if (!containsName(joints_, angular_z_joint_)) {
+    RCLCPP_ERROR(
+      get_node()->get_logger(),
+      "Parameter 'angular_z_joint' must be included in parameter 'joints'");
     return false;
   }
   for (const auto & ik_joint : ik_joints_) {
