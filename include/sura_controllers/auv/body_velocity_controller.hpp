@@ -121,6 +121,8 @@ private:
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
 
   std::string setpoint_topic_;
+  double setpoint_timeout_{0.0};
+  std::atomic<int64_t> setpoint_received_ns_{0};
   std::string navigator_topic_;
   std::string feedforward_topic_;
   std::string output_topic_;

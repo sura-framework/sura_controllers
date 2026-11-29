@@ -101,6 +101,7 @@ controller_interface::CallbackReturn BodyVelocityController::on_init()
     auto_declare<double>("ki_yaw", 0.0);
     auto_declare<double>("kd_yaw", 0.0);
     auto_declare<double>("antiwindup_yaw", 0.0);
+    auto_declare<double>("setpoint_timeout", 0.0);
     auto_declare<bool>("debug.enabled", false);
     auto_declare<std::string>("debug.topic", "debug");
   } catch (const std::exception & e) {
@@ -131,6 +132,11 @@ controller_interface::CallbackReturn BodyVelocityController::on_configure(
   const rclcpp_lifecycle::State &)
 {
   setpoint_topic_ = get_node()->get_parameter("setpoint_topic").as_string();
+  setpoint_timeout_ = get_node()->get_parameter("setpoint_timeout").as_double();
+  if (!std::isfinite(setpoint_timeout_) || setpoint_timeout_ < 0.0) {
+    return controller_interface::CallbackReturn::ERROR;
+  }
+  setpoint_received_ns_.store(0);
   navigator_topic_ = get_node()->get_parameter("navigator_topic").as_string();
   feedforward_topic_ = get_node()->get_parameter("feedforward_topic").as_string();
   output_topic_ = get_node()->get_parameter("output_topic").as_string();
@@ -176,6 +182,7 @@ controller_interface::CallbackReturn BodyVelocityController::on_configure(
     [this](const TwistMsg::SharedPtr msg)
     {
       setpoint_buffer_.writeFromNonRT(msg);
+      setpoint_received_ns_.store(get_node()->now().nanoseconds());
     });
 
   navigator_sub_ = get_node()->create_subscription<NavigatorMsg>(
@@ -508,7 +515,12 @@ controller_interface::return_type BodyVelocityController::update_reference_from_
 {
   auto setpoint_msg = setpoint_buffer_.readFromRT();
 
-  if (!setpoint_msg || !(*setpoint_msg)) {
+  const auto age_ns = get_node()->now().nanoseconds() - setpoint_received_ns_.load();
+  if (!setpoint_msg || !(*setpoint_msg) ||
+      (setpoint_timeout_ > 0.0 && (age_ns < 0 || age_ns > setpoint_timeout_ * 1e9))) {
+    if (setpoint_timeout_ > 0.0) {
+      std::fill(reference_interfaces_.begin(), reference_interfaces_.end(), 0.0);
+    }
     return controller_interface::return_type::OK;
   }
 
