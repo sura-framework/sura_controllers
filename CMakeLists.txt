@@ -7,6 +7,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(controller_interface REQUIRED)
+find_package(controller_manager_msgs REQUIRED)
 find_package(hardware_interface REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -19,6 +20,7 @@ find_package(nav_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(urdf REQUIRED)
 find_package(kdl_parser REQUIRED)
+find_package(lifecycle_msgs REQUIRED)
 find_package(orocos_kdl REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(osqp_vendor REQUIRED)
@@ -38,14 +40,23 @@ add_library(${PROJECT_NAME} SHARED
   src/auv_controllers/state_observer_model.cpp
   src/auv_controllers/stabilize_controller.cpp
   src/common_controllers/body_force_controller.cpp
-  src/usv_controllers/body_position_controller.cpp
+  src/usv_controllers/position_hold_controller.cpp
   src/usv_controllers/body_velocity_controller.cpp
   src/uvms_controllers/alpha_cartesian_velocity_controller.cpp
 )
 
+add_executable(controller_arbitrator
+  src/controller_arbitrator.cpp
+)
+
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
+target_compile_features(controller_arbitrator PUBLIC cxx_std_17)
 
 target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+target_include_directories(controller_arbitrator PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
@@ -73,9 +84,19 @@ ament_target_dependencies(${PROJECT_NAME}
   sura_msgs
   urdf
   kdl_parser
+  lifecycle_msgs
   orocos_kdl
   tf2
   visualization_msgs
+)
+
+ament_target_dependencies(controller_arbitrator
+  controller_manager_msgs
+  geometry_msgs
+  lifecycle_msgs
+  rclcpp
+  rclcpp_lifecycle
+  sura_msgs
 )
 
 pluginlib_export_plugin_description_file(
@@ -89,6 +110,11 @@ install(
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
+)
+
+install(
+  TARGETS controller_arbitrator
+  DESTINATION lib/${PROJECT_NAME}
 )
 
 install(
@@ -118,6 +144,7 @@ ament_export_dependencies(
   sura_msgs
   urdf
   kdl_parser
+  lifecycle_msgs
   orocos_kdl
   tf2
   yaml-cpp

@@ -38,7 +38,7 @@
     name="sura_controllers/auv/PositionHoldController"
     type="sura_controllers::auv::PositionHoldController"
     base_class_type="controller_interface::ChainableControllerInterface">
-    <description>AUV position hold controller chained into the body velocity controller</description>
+    <description>AUV position hold controller publishing body velocity setpoints</description>
   </class>
 
   <class
@@ -63,10 +63,10 @@
   </class>
 
   <class
-    name="sura_controllers/usv/BodyPositionController"
-    type="sura_controllers::usv::BodyPositionController"
+    name="sura_controllers/usv/PositionHoldController"
+    type="sura_controllers::usv::PositionHoldController"
     base_class_type="controller_interface::ControllerInterface">
-    <description>USV body position controller</description>
+    <description>USV position hold controller</description>
   </class>
 
   <class

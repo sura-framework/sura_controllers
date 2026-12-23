@@ -113,35 +113,43 @@ private:
     double angular_y,
     double angular_z,
     const std::array<PidTerms, 6> & pid_terms);
+  void publishBodyVelocitySetpoint(const TwistMsg & command);
+  void publishZeroBodyVelocitySetpoint();
   void updateReferenceInterfacesFromSetpoint();
   void resetDebugStats();
   void publishDebugStats();
 
   rclcpp::Subscription<PoseStampedMsg>::SharedPtr setpoint_sub_;
   rclcpp::Subscription<TwistMsg>::SharedPtr feedforward_sub_;
+  rclcpp::Subscription<TwistMsg>::SharedPtr reposition_feedforward_sub_;
   rclcpp::Subscription<NavigatorMsg>::SharedPtr navigator_sub_;
   rclcpp::Publisher<PoseStampedMsg>::SharedPtr setpoint_pub_;
+  rclcpp::Publisher<TwistMsg>::SharedPtr body_velocity_setpoint_pub_;
   rclcpp::Publisher<TwistMsg>::SharedPtr output_pub_;
   rclcpp::Publisher<Float64MultiArrayMsg>::SharedPtr pid_terms_pub_;
   rclcpp::Publisher<sura_msgs::msg::ControllerDebug>::SharedPtr debug_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<PoseStampedMsg>> setpoint_rt_pub_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<TwistMsg>> body_velocity_setpoint_rt_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<TwistMsg>> output_rt_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>> pid_terms_rt_pub_;
   rclcpp::TimerBase::SharedPtr debug_timer_;
 
   realtime_tools::RealtimeBuffer<std::shared_ptr<PoseStampedMsg>> setpoint_buffer_;
   realtime_tools::RealtimeBuffer<std::shared_ptr<TwistMsg>> feedforward_buffer_;
+  realtime_tools::RealtimeBuffer<std::shared_ptr<TwistMsg>> reposition_feedforward_buffer_;
   realtime_tools::RealtimeBuffer<std::shared_ptr<NavigatorMsg>> navigator_buffer_;
 
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_callback_handle_;
 
   std::string setpoint_topic_;
   std::string feedforward_topic_;
+  std::string reposition_feedforward_topic_;
   std::string navigator_topic_;
   std::string output_topic_;
   std::string pid_terms_topic_;
   std::string debug_topic_;
   std::string body_velocity_controller_name_;
+  std::string body_velocity_setpoint_topic_;
   std::string setpoint_frame_id_;
   std::vector<std::string> reference_interface_names_;
   bool debug_enabled_{false};
@@ -191,10 +199,13 @@ private:
 
   PoseStampedMsg current_setpoint_;
   TwistMsg current_feedforward_;
+  TwistMsg current_reposition_feedforward_;
   bool setpoint_initialized_{false};
   bool feedforward_active_{false};
+  bool reposition_feedforward_active_{false};
   std::atomic<bool> new_setpoint_requested_{false};
   std::atomic<int64_t> last_feedforward_time_ns_{0};
+  std::atomic<int64_t> last_reposition_feedforward_time_ns_{0};
   std::atomic<uint64_t> debug_desired_period_us_{0};
   std::atomic<uint64_t> debug_cycle_count_{0};
   std::atomic<uint64_t> debug_deadline_miss_count_{0};

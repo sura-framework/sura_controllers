@@ -10,6 +10,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>controller_interface</depend>
+  <depend>controller_manager_msgs</depend>
   <depend>hardware_interface</depend>
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
@@ -23,6 +24,7 @@
   <depend>osqp_vendor</depend>
   <depend>urdf</depend>
   <depend>kdl_parser</depend>
+  <depend>lifecycle_msgs</depend>
   <depend>orocos_kdl</depend>
   <depend>sura_msgs</depend>
   <depend>tinyxml2</depend>
