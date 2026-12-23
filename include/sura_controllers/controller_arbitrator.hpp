@@ -2,6 +2,7 @@
 #define SURA_CONTROLLERS__CONTROLLER_ARBITRATOR_HPP_
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -9,6 +10,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <variant>
 
 #include "controller_manager_msgs/srv/switch_controller.hpp"
@@ -17,6 +19,9 @@
 #include "geometry_msgs/msg/wrench.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "sensor_msgs/msg/fluid_pressure.hpp"
+#include "sensor_msgs/msg/imu.hpp"
+#include "sura_msgs/msg/navigator.hpp"
 #include "sura_msgs/msg/sura_pose_command.hpp"
 #include "sura_msgs/msg/sura_velocity_command.hpp"
 #include "sura_msgs/msg/sura_wrench_command.hpp"
@@ -102,6 +107,16 @@ private:
     const std::shared_ptr<rmw_request_id_t> request_id,
     const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request);
 
+  // Automatic modes need some sensors. They are blocked while one of them is missing.
+  bool addRequiredSensor(const std::string & name);
+  template<typename MessageT>
+  void watchSensor(const std::string & name, const std::string & topic);
+  void checkRequiredSensors();
+  void deactivateAutomaticControllers();
+
+  // Forget the intents of the blocked controllers. Returns how many there were.
+  uint32_t dropBlockedIntents();
+
   void arbitrationTick();
   void removeExpiredIntents(const rclcpp::Time & now);
   std::optional<Intent> selectWinnerLocked() const;
@@ -121,6 +136,8 @@ private:
   std::string position_hold_reposition_feedforward_topic_;
   double arbitration_frequency_hz_{10.0};
   double command_timeout_s_{0.15};
+  double sensor_timeout_s_{2.0};
+  std::vector<std::string> automatic_controllers_;
   uint64_t sequence_counter_{0};
 
   std::unordered_map<std::string, ControllerRoute> routes_;
@@ -141,6 +158,21 @@ private:
   std::map<uint64_t, rclcpp::TimerBase::SharedPtr> pending_switches_;
   uint64_t switch_counter_{0};
   rclcpp::TimerBase::SharedPtr arbitration_timer_;
+
+  struct RequiredSensor
+  {
+    std::string name;
+    std::string topic;
+    // Takes the last message, if there is one. Messages are not received in a callback: at the
+    // rate of the IMU it would wake the arbitrator up 100 or 200 times per second.
+    std::function<bool()> take;
+    std::chrono::steady_clock::time_point last_message{};
+  };
+  std::vector<RequiredSensor> required_sensors_;
+  std::vector<std::string> missing_sensors_;
+  bool sensors_checked_{false};
+  rclcpp::CallbackGroup::SharedPtr sensors_callback_group_;
+  rclcpp::TimerBase::SharedPtr sensors_timer_;
 
   std::map<std::string, rclcpp_lifecycle::LifecyclePublisher<VelocityMsg>::SharedPtr>
   velocity_publishers_;

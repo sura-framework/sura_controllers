@@ -5,7 +5,7 @@
   <version>0.0.0</version>
   <description>SURA AUV and USV ROS 2 controllers</description>
   <maintainer email="barajas@uji.es">usuario</maintainer>
-  <license>TODO: License declaration</license>
+  <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

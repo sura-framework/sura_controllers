@@ -17,6 +17,17 @@ namespace
 constexpr uint8_t kMinPriority = 1;
 constexpr uint8_t kMaxPriority = 100;
 constexpr std::chrono::seconds kSwitchTimeout{2};
+constexpr std::chrono::milliseconds kSensorsPeriod{200};
+constexpr char kMissingSensorsReason[] = "missing_sensors";
+
+std::string join(const std::vector<std::string> & values)
+{
+  std::string text;
+  for (const auto & value : values) {
+    text += (text.empty() ? "" : ", ") + value;
+  }
+  return text;
+}
 
 std::string stripSlashes(std::string value)
 {
@@ -186,6 +197,31 @@ ControllerArbitrator::CallbackReturn ControllerArbitrator::on_configure(
     std::bind(&ControllerArbitrator::arbitrationTick, this));
   arbitration_timer_->cancel();
 
+  sensor_timeout_s_ = declare_parameter<double>("sensor_timeout_s", 2.0);
+  automatic_controllers_ = declare_parameter<std::vector<std::string>>(
+    "automatic_controllers",
+    {"body_velocity", "position_hold", "position_hold_temporary", "position_hold_reposition",
+      "mpc_4dof", "stabilize", "depth_hold", "task_priority_controller"});
+  // sura_bringup sets it: imu, pressure and localization for submarines, imu and localization
+  // for surface robots. An empty list disables the check.
+  const auto required_sensors = declare_parameter<std::vector<std::string>>(
+    "required_sensors", std::vector<std::string>{});
+  sensors_callback_group_ =
+    create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive, false);
+  for (const auto & sensor : required_sensors) {
+    if (!sensor.empty() && !addRequiredSensor(sensor)) {
+      RCLCPP_ERROR(
+        get_logger(), "Unknown sensor '%s' in required_sensors. Use imu, pressure or localization.",
+        sensor.c_str());
+      return CallbackReturn::ERROR;
+    }
+  }
+  if (!required_sensors_.empty()) {
+    sensors_timer_ = create_wall_timer(
+      kSensorsPeriod, std::bind(&ControllerArbitrator::checkRequiredSensors, this));
+    sensors_timer_->cancel();
+  }
+
   RCLCPP_INFO(
     get_logger(),
     "Controller arbitrator configured for robot namespace '%s'",
@@ -220,6 +256,11 @@ ControllerArbitrator::CallbackReturn ControllerArbitrator::on_activate(
   if (arbitration_timer_) {
     arbitration_timer_->reset();
   }
+  if (sensors_timer_) {
+    sensors_checked_ = false;
+    checkRequiredSensors();
+    sensors_timer_->reset();
+  }
   RCLCPP_INFO(get_logger(), "Controller arbitrator activated");
   return CallbackReturn::SUCCESS;
 }
@@ -229,6 +270,9 @@ ControllerArbitrator::CallbackReturn ControllerArbitrator::on_deactivate(
 {
   if (arbitration_timer_) {
     arbitration_timer_->cancel();
+  }
+  if (sensors_timer_) {
+    sensors_timer_->cancel();
   }
   std::optional<Intent> previous_winner;
   {
@@ -547,11 +591,8 @@ void ControllerArbitrator::handleControllerInterlock(
       return;
     }
 
-    std::optional<Intent> previous_winner;
-    uint32_t cleared_count = 0;
     {
       std::lock_guard<std::mutex> lock(mutex_);
-      previous_winner = last_published_winner_;
       if (request->enabled) {
         auto & blocked = controller_interlocks_[request->reason];
         blocked.clear();
@@ -563,31 +604,8 @@ void ControllerArbitrator::handleControllerInterlock(
       } else {
         controller_interlocks_.erase(request->reason);
       }
-
-      for (auto it = intents_.begin(); it != intents_.end(); ) {
-        if (isControllerBlockedLocked(it->second.controller)) {
-          it = intents_.erase(it);
-          ++cleared_count;
-        } else {
-          ++it;
-        }
-      }
-      if (last_published_winner_ &&
-        isControllerBlockedLocked(last_published_winner_->controller))
-      {
-        last_published_winner_.reset();
-        zero_published_after_idle_ = true;
-      }
     }
-
-    bool previous_blocked = false;
-    if (previous_winner) {
-      std::lock_guard<std::mutex> lock(mutex_);
-      previous_blocked = isControllerBlockedLocked(previous_winner->controller);
-    }
-    if (previous_winner && previous_blocked) {
-      publishZeroIfNeeded(previous_winner);
-    }
+    const uint32_t cleared_count = dropBlockedIntents();
 
     response->success = true;
     response->message = request->enabled ?
@@ -620,6 +638,138 @@ void ControllerArbitrator::handleControllerInterlock(
   }
 }
 
+uint32_t ControllerArbitrator::dropBlockedIntents()
+{
+  std::optional<Intent> blocked_winner;
+  uint32_t cleared_count = 0;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = intents_.begin(); it != intents_.end(); ) {
+      if (isControllerBlockedLocked(it->second.controller)) {
+        it = intents_.erase(it);
+        ++cleared_count;
+      } else {
+        ++it;
+      }
+    }
+    if (last_published_winner_ && isControllerBlockedLocked(last_published_winner_->controller)) {
+      blocked_winner = last_published_winner_;
+      last_published_winner_.reset();
+      zero_published_after_idle_ = true;
+    }
+  }
+
+  publishZeroIfNeeded(blocked_winner);
+  return cleared_count;
+}
+
+template<typename MessageT>
+void ControllerArbitrator::watchSensor(const std::string & name, const std::string & topic)
+{
+  rclcpp::SubscriptionOptions options;
+  options.callback_group = sensors_callback_group_;
+  const auto subscription = create_subscription<MessageT>(
+    namespacedTopic(topic), rclcpp::SensorDataQoS().keep_last(1),
+    [](const typename MessageT::SharedPtr) {}, options);
+
+  RequiredSensor sensor;
+  sensor.name = name;
+  sensor.topic = subscription->get_topic_name();
+  sensor.take = [subscription]() {
+      MessageT message;
+      rclcpp::MessageInfo info;
+      return subscription->take(message, info);
+    };
+  required_sensors_.push_back(std::move(sensor));
+}
+
+bool ControllerArbitrator::addRequiredSensor(const std::string & name)
+{
+  if (name == "imu") {
+    watchSensor<sensor_msgs::msg::Imu>(
+      name, declare_parameter<std::string>("imu_topic", "sensors/imu"));
+  } else if (name == "pressure") {
+    watchSensor<sensor_msgs::msg::FluidPressure>(
+      name, declare_parameter<std::string>("pressure_topic", "sensors/pressure"));
+  } else if (name == "localization") {
+    watchSensor<sura_msgs::msg::Navigator>(
+      name, declare_parameter<std::string>("navigator_topic", "navigator/navigation"));
+  } else {
+    return false;
+  }
+  return true;
+}
+
+void ControllerArbitrator::checkRequiredSensors()
+{
+  const auto now = std::chrono::steady_clock::now();
+  std::vector<std::string> missing;
+  for (auto & sensor : required_sensors_) {
+    if (sensor.take()) {
+      sensor.last_message = now;
+    }
+    if (std::chrono::duration<double>(now - sensor.last_message).count() > sensor_timeout_s_) {
+      missing.push_back(sensor.name);
+    }
+  }
+
+  if (sensors_checked_ && missing == missing_sensors_) {
+    return;
+  }
+
+  const bool was_blocked = !missing_sensors_.empty();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (missing.empty()) {
+      controller_interlocks_.erase(kMissingSensorsReason);
+    } else {
+      controller_interlocks_[kMissingSensorsReason] =
+        std::set<std::string>(automatic_controllers_.begin(), automatic_controllers_.end());
+    }
+  }
+
+  if (missing.empty()) {
+    RCLCPP_INFO(get_logger(), "All the required sensors are available: automatic modes allowed");
+  } else {
+    RCLCPP_WARN(
+      get_logger(),
+      "No data from: %s. Automatic modes are blocked; direct manual control still works.",
+      join(missing).c_str());
+    dropBlockedIntents();
+    // At startup the controllers are inactive, so there is nothing to stop.
+    if (sensors_checked_ && !was_blocked) {
+      deactivateAutomaticControllers();
+    }
+  }
+
+  missing_sensors_ = std::move(missing);
+  sensors_checked_ = true;
+}
+
+void ControllerArbitrator::deactivateAutomaticControllers()
+{
+  using SwitchController = controller_manager_msgs::srv::SwitchController;
+
+  if (!controller_manager_switch_client_->service_is_ready()) {
+    RCLCPP_ERROR(
+      get_logger(), "Automatic modes cannot be stopped: service '%s' is not available",
+      controller_manager_switch_service_.c_str());
+    return;
+  }
+
+  // With BEST_EFFORT, the ones that are not active or do not exist are ignored.
+  auto request = std::make_shared<SwitchController::Request>();
+  request->deactivate_controllers = automatic_controllers_;
+  request->strictness = SwitchController::Request::BEST_EFFORT;
+  controller_manager_switch_client_->async_send_request(
+    request,
+    [this](rclcpp::Client<SwitchController>::SharedFuture future) {
+      if (!future.get()->ok) {
+        RCLCPP_ERROR(get_logger(), "The controller manager could not stop the automatic modes");
+      }
+    });
+}
+
 void ControllerArbitrator::handleSwitchController(
   const std::shared_ptr<rmw_request_id_t> request_id,
   const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request)
@@ -639,8 +789,10 @@ void ControllerArbitrator::handleSwitchController(
       if (isControllerBlockedLocked(controller)) {
         RCLCPP_WARN(
           get_logger(),
-          "Rejecting switch request: controller '%s' is blocked by safety interlock",
-          controller.c_str());
+          "Rejecting switch request: controller '%s' is blocked by a safety interlock%s",
+          controller.c_str(),
+          missing_sensors_.empty() ? "" :
+          (" (no data from: " + join(missing_sensors_) + ")").c_str());
         blocked = true;
         break;
       }
@@ -866,6 +1018,10 @@ void ControllerArbitrator::cleanupResources()
   controller_manager_switch_client_.reset();
   pending_switches_.clear();
   arbitration_timer_.reset();
+  sensors_timer_.reset();
+  required_sensors_.clear();
+  missing_sensors_.clear();
+  sensors_callback_group_.reset();
   velocity_publishers_.clear();
   position_hold_feedforward_pub_.reset();
   position_hold_reposition_feedforward_pub_.reset();

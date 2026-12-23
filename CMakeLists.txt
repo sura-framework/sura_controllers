@@ -100,6 +100,7 @@ ament_target_dependencies(controller_arbitrator
   lifecycle_msgs
   rclcpp
   rclcpp_lifecycle
+  sensor_msgs
   sura_msgs
 )
 

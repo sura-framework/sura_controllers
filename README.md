@@ -413,3 +413,26 @@ Any other order also works, but each inverted pair adds one control cycle of del
 
 If navigation stops for more than 0.5 s, the controllers that depend on it command zero and
 log a warning. They resume by themselves when navigation returns.
+
+## Missing sensors
+
+The arbitrator blocks the automatic controllers while a sensor they need gives no data for more
+than 2 s. `body_force` is never blocked, so the robot can always be driven by hand.
+
+| Family | Needed sensors |
+| --- | --- |
+| `underwater` | IMU, pressure, localization |
+| `surface` | IMU, localization |
+
+If the sensor is lost while an automatic controller is active, that controller is stopped. When the
+data returns the block is removed, but the mode has to be selected again. The blocked controllers and
+the reason, `missing_sensors`, are returned by the `controller_interlock` service of the arbitrator.
+
+| Arbitrator parameter | Description |
+| --- | --- |
+| `required_sensors` | Any of `imu`, `pressure`, `localization`. Empty disables the check. |
+| `sensor_timeout_s` | Time without data to consider a sensor missing. Default `2.0`. |
+| `automatic_controllers` | Controllers that are blocked. |
+| `imu_topic`, `pressure_topic`, `navigator_topic` | Topics that are checked. |
+
+`sura_controllers.launch.py` sets them from the family of the robot.
