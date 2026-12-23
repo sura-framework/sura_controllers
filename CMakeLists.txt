@@ -155,4 +155,15 @@ ament_export_dependencies(
   visualization_msgs
 )
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+
+  foreach(test_name test_command_link test_navigation_input)
+    ament_add_gtest(${test_name} test/${test_name}.cpp)
+    target_include_directories(${test_name} PRIVATE include)
+    ament_target_dependencies(${test_name}
+      rclcpp rclcpp_lifecycle realtime_tools geometry_msgs sura_msgs)
+  endforeach()
+endif()
+
 ament_package()
