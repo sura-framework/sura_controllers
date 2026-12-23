@@ -144,8 +144,10 @@ public:
     const auto resolved_topic =
       node.get_node_topics_interface()->resolve_topic_name(topic);
     link_ = CommandLink<MessageT>::get(resolved_topic);
+    // The queue also receives the messages of the link writers. With a single place they would
+    // overwrite the external ones before the callback reads them.
     subscription_ = node.create_subscription<MessageT>(
-      topic, rclcpp::SystemDefaultsQoS(),
+      topic, rclcpp::SystemDefaultsQoS().keep_last(10),
       [this](const typename MessageT::SharedPtr message, const rclcpp::MessageInfo & info)
       {
         // The commands of the link writers were already read in their own cycle.
