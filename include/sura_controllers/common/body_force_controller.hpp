@@ -1,9 +1,6 @@
 #pragma once
 
-#include <atomic>
-#include <chrono>
 #include <memory>
-#include <limits>
 #include <string>
 #include <vector>
 
@@ -17,7 +14,8 @@
 #include "realtime_tools/realtime_buffer.hpp"
 #include "realtime_tools/realtime_publisher.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
-#include "sura_msgs/msg/controller_debug.hpp"
+#include "sura_controllers/command_link.hpp"
+#include "sura_controllers/debug_stats.hpp"
 #include "urdf/model.h"
 
 namespace sura_controllers::common
@@ -80,48 +78,30 @@ private:
     const Eigen::MatrixXd & matrix,
     double tolerance = 1e-6) const;
 
-  void resetDebugStats();
-  void publishDebugStats();
-
   using WrenchMsg = geometry_msgs::msg::Wrench;
   using Float64MultiArrayMsg = std_msgs::msg::Float64MultiArray;
-  using DebugMsg = sura_msgs::msg::ControllerDebug;
 
-  rclcpp::Subscription<WrenchMsg>::SharedPtr body_force_sub_;
   rclcpp::Publisher<Float64MultiArrayMsg>::SharedPtr output_pub_;
   rclcpp::Publisher<Float64MultiArrayMsg>::SharedPtr allocation_matrix_pub_;
   rclcpp::TimerBase::SharedPtr allocation_matrix_timer_;
   Float64MultiArrayMsg allocation_matrix_msg_;
   rclcpp::Publisher<WrenchMsg>::SharedPtr wrench_output_pub_;
-  rclcpp::Publisher<DebugMsg>::SharedPtr debug_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>> output_rt_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<WrenchMsg>> wrench_output_rt_pub_;
-  rclcpp::TimerBase::SharedPtr debug_timer_;
-  realtime_tools::RealtimeBuffer<std::shared_ptr<WrenchMsg>> rt_buffer_ptr_;
+  CommandInput<WrenchMsg> command_input_;
 
   std::string input_topic_;
   std::string output_topic_;
   std::string wrench_output_topic_;
-  std::string debug_topic_;
   std::string base_link_;
   std::vector<std::string> thruster_joints_;
-  bool debug_enabled_{false};
-  bool controller_active_{false};
-  bool chained_mode_{false};
+  DebugStats debug_stats_;
 
   std::vector<std::string> reference_interface_names_;
 
   ThrusterAllocationMatrix thruster_allocation_matrix_;
   ThrusterAllocationPseudoInverse thruster_allocation_matrix_pinv_;
   ThrusterForceVector thruster_forces_;
-
-  std::atomic<uint64_t> debug_desired_period_us_{0};
-  std::atomic<uint64_t> debug_cycle_count_{0};
-  std::atomic<uint64_t> debug_deadline_miss_count_{0};
-  std::atomic<uint64_t> debug_total_update_us_{0};
-  std::atomic<uint64_t> debug_last_update_us_{0};
-  std::atomic<uint64_t> debug_max_update_us_{0};
-  std::atomic<uint64_t> debug_min_update_us_{std::numeric_limits<uint64_t>::max()};
 };
 
 }  // namespace sura_controllers::common

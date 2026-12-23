@@ -1,7 +1,6 @@
 #include "sura_controllers/auv/depth_hold_controller.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -14,50 +13,6 @@
 
 namespace sura_controllers::auv
 {
-
-void DepthHoldController::resetDebugStats()
-{
-  debug_desired_period_us_.store(0, std::memory_order_relaxed);
-  debug_cycle_count_.store(0, std::memory_order_relaxed);
-  debug_deadline_miss_count_.store(0, std::memory_order_relaxed);
-  debug_total_update_us_.store(0, std::memory_order_relaxed);
-  debug_last_update_us_.store(0, std::memory_order_relaxed);
-  debug_max_update_us_.store(0, std::memory_order_relaxed);
-  debug_min_update_us_.store(
-    std::numeric_limits<uint64_t>::max(), std::memory_order_relaxed);
-}
-
-void DepthHoldController::publishDebugStats()
-{
-  if (!debug_enabled_ || !debug_pub_) {
-    return;
-  }
-
-  sura_msgs::msg::ControllerDebug msg;
-  const uint64_t cycle_count = debug_cycle_count_.load(std::memory_order_relaxed);
-  const uint64_t total_update_us = debug_total_update_us_.load(std::memory_order_relaxed);
-  const uint64_t min_update_us = debug_min_update_us_.load(std::memory_order_relaxed);
-
-  msg.header.stamp = get_node()->now();
-  msg.controller_name = get_node()->get_name();
-  msg.active = controller_active_;
-  msg.chained_mode = chained_mode_;
-  msg.desired_period_us =
-    static_cast<double>(debug_desired_period_us_.load(std::memory_order_relaxed));
-  msg.last_update_us =
-    static_cast<double>(debug_last_update_us_.load(std::memory_order_relaxed));
-  msg.avg_update_us =
-    cycle_count > 0 ? static_cast<double>(total_update_us) / static_cast<double>(cycle_count) : 0.0;
-  msg.max_update_us =
-    static_cast<double>(debug_max_update_us_.load(std::memory_order_relaxed));
-  msg.min_update_us = static_cast<double>(
-    min_update_us == std::numeric_limits<uint64_t>::max() ? 0ULL : min_update_us);
-  msg.deadline_miss_count =
-    debug_deadline_miss_count_.load(std::memory_order_relaxed);
-  msg.cycle_count = cycle_count;
-
-  debug_pub_->publish(msg);
-}
 
 controller_interface::CallbackReturn DepthHoldController::on_init()
 {
@@ -76,8 +31,6 @@ controller_interface::CallbackReturn DepthHoldController::on_init()
       "enable_roll_pitch_service_name", "depth_hold/enable_roll_pitch");
     auto_declare<std::string>(
       "disable_roll_pitch_service_name", "depth_hold/disable_roll_pitch");
-    auto_declare<std::string>(
-      "body_force_controller_name", "body_force");
     auto_declare<std::string>(
       "body_force_command_topic", "body_force/command");
 
@@ -148,12 +101,8 @@ controller_interface::CallbackReturn DepthHoldController::on_configure(
     get_node()->get_parameter("enable_roll_pitch_service_name").as_string();
   disable_roll_pitch_service_name_ =
     get_node()->get_parameter("disable_roll_pitch_service_name").as_string();
-  body_force_controller_name_ =
-    get_node()->get_parameter("body_force_controller_name").as_string();
   body_force_command_topic_ =
     get_node()->get_parameter("body_force_command_topic").as_string();
-  debug_enabled_ = get_node()->get_parameter("debug.enabled").as_bool();
-  debug_topic_ = get_node()->get_parameter("debug.topic").as_string();
   allow_roll_pitch_ = get_node()->get_parameter("allow_roll_pitch").as_bool();
   feedforward_gain_x_ = get_node()->get_parameter("feedforward_gain_x").as_double();
   feedforward_gain_y_ = get_node()->get_parameter("feedforward_gain_y").as_double();
@@ -201,21 +150,9 @@ controller_interface::CallbackReturn DepthHoldController::on_configure(
     },
     setpoint_subscription_options);
 
-  feedforward_sub_ = get_node()->create_subscription<WrenchMsg>(
-    feedforward_topic_,
-    rclcpp::SystemDefaultsQoS(),
-    [this](const WrenchMsg::SharedPtr msg)
-    {
-      feedforward_buffer_.writeFromNonRT(msg);
-    });
+  feedforward_input_.configure(*get_node(), feedforward_topic_);
 
-  navigator_sub_ = get_node()->create_subscription<NavigatorMsg>(
-    navigator_topic_,
-    rclcpp::SystemDefaultsQoS(),
-    [this](const NavigatorMsg::SharedPtr msg)
-    {
-      navigator_buffer_.writeFromNonRT(msg);
-    });
+  navigation_.configure(*get_node(), navigator_topic_);
 
   enable_roll_pitch_srv_ = get_node()->create_service<TriggerSrv>(
     enable_roll_pitch_service_name_,
@@ -244,11 +181,7 @@ controller_interface::CallbackReturn DepthHoldController::on_configure(
     rclcpp::SystemDefaultsQoS());
   setpoint_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<SetPointMsg>>(setpoint_pub_);
-  body_force_pub_ = get_node()->create_publisher<WrenchMsg>(
-    body_force_command_topic_,
-    rclcpp::SystemDefaultsQoS());
-  body_force_rt_pub_ =
-    std::make_shared<realtime_tools::RealtimePublisher<WrenchMsg>>(body_force_pub_);
+  body_force_output_.configure(*get_node(), body_force_command_topic_);
   output_pub_ = get_node()->create_publisher<WrenchMsg>(
     output_topic_,
     rclcpp::SystemDefaultsQoS());
@@ -260,20 +193,10 @@ controller_interface::CallbackReturn DepthHoldController::on_configure(
   pid_terms_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>>(pid_terms_pub_);
   pid_terms_rt_pub_->msg_.data.resize(12, 0.0);
-  debug_pub_.reset();
-  debug_timer_.reset();
-  resetDebugStats();
-
-  if (debug_enabled_) {
-    debug_pub_ =
-      get_node()->create_publisher<sura_msgs::msg::ControllerDebug>(debug_topic_, 10);
-    debug_timer_ = get_node()->create_wall_timer(
-      std::chrono::seconds(1),
-      [this]()
-      {
-        publishDebugStats();
-      });
-  }
+  debug_stats_.configure(
+    *get_node(),
+    get_node()->get_parameter("debug.enabled").as_bool(),
+    get_node()->get_parameter("debug.topic").as_string());
   allow_roll_pitch_buffer_.writeFromNonRT(allow_roll_pitch_);
   reference_interface_names_ = {
     "force.x",
@@ -326,7 +249,8 @@ controller_interface::CallbackReturn DepthHoldController::on_configure(
 controller_interface::CallbackReturn DepthHoldController::on_activate(
   const rclcpp_lifecycle::State &)
 {
-  controller_active_ = true;
+  debug_stats_.activate();
+  feedforward_input_.activate();
   roll_pid_ = AxisPidState{};
   pitch_pid_ = AxisPidState{};
   yaw_pid_ = AxisPidState{};
@@ -346,13 +270,10 @@ controller_interface::CallbackReturn DepthHoldController::on_activate(
   zero_roll_pitch_requested_.store(false);
   new_setpoint_requested_.store(false);
   allow_roll_pitch_buffer_.writeFromNonRT(allow_roll_pitch_);
-  first_update_ = true;
   std::fill(
     reference_interfaces_.begin(),
     reference_interfaces_.end(),
     std::numeric_limits<double>::quiet_NaN());
-  resetDebugStats();
-
   RCLCPP_INFO(
     get_node()->get_logger(),
     "Depth hold feedforward gains loaded: x=%.3f y=%.3f z=%.3f roll=%.3f pitch=%.3f yaw=%.3f depth_bias=%.3f",
@@ -385,7 +306,6 @@ controller_interface::CallbackReturn DepthHoldController::on_activate(
 controller_interface::CallbackReturn DepthHoldController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
-  controller_active_ = false;
   roll_pid_ = AxisPidState{};
   pitch_pid_ = AxisPidState{};
   yaw_pid_ = AxisPidState{};
@@ -405,20 +325,14 @@ controller_interface::CallbackReturn DepthHoldController::on_deactivate(
   zero_roll_pitch_requested_.store(false);
   new_setpoint_requested_.store(false);
   allow_roll_pitch_buffer_.writeFromNonRT(allow_roll_pitch_);
-  first_update_ = true;
   std::fill(
     reference_interfaces_.begin(),
     reference_interfaces_.end(),
     std::numeric_limits<double>::quiet_NaN());
 
-  if (body_force_rt_pub_ && body_force_rt_pub_->trylock()) {
-    body_force_rt_pub_->msg_ = WrenchMsg{};
-    body_force_rt_pub_->unlockAndPublish();
-  }
+  body_force_output_.send(WrenchMsg{});
 
-  if (debug_enabled_ && debug_pub_) {
-    publishDebugStats();
-  }
+  debug_stats_.deactivate();
 
   return controller_interface::CallbackReturn::SUCCESS;
 }
@@ -431,6 +345,7 @@ rcl_interfaces::msg::SetParametersResult DepthHoldController::parametersCallback
   result.reason = "success";
   bool feedforward_gains_updated = false;
 
+  std::unique_lock<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
   for (const auto & param : params) {
     const auto & name = param.get_name();
 
@@ -499,6 +414,7 @@ rcl_interfaces::msg::SetParametersResult DepthHoldController::parametersCallback
       depth_command_threshold_ = std::max(0.0, param.as_double());
     }
   }
+  lock.unlock();
 
   if (feedforward_gains_updated) {
     RCLCPP_INFO(
@@ -555,57 +471,6 @@ bool DepthHoldController::applyExternalSetpoint(const SetPointMsg & setpoint_msg
   return changed;
 }
 
-double DepthHoldController::computePid(
-  double error,
-  double dt,
-  double kp,
-  double ki,
-  double kd,
-  double antiwindup,
-  AxisPidState & state)
-{
-  state.integral += error * dt;
-  if (antiwindup > 0.0) {
-    state.integral = std::clamp(state.integral, -antiwindup, antiwindup);
-  }
-
-  double derivative = 0.0;
-  if (!first_update_ && dt > 0.0) {
-    derivative = (error - state.previous_error) / dt;
-  }
-
-  state.previous_error = error;
-
-  return kp * error + ki * state.integral + kd * derivative;
-}
-
-DepthHoldController::PidTerms DepthHoldController::computePidTerms(
-  double error,
-  double dt,
-  double kp,
-  double ki,
-  double kd,
-  double antiwindup,
-  AxisPidState & state)
-{
-  state.integral += error * dt;
-  if (antiwindup > 0.0) {
-    state.integral = std::clamp(state.integral, -antiwindup, antiwindup);
-  }
-
-  double derivative = 0.0;
-  if (!first_update_ && dt > 0.0) {
-    derivative = (error - state.previous_error) / dt;
-  }
-
-  state.previous_error = error;
-
-  return {
-    kp * error,
-    ki * state.integral,
-    kd * derivative};
-}
-
 DepthHoldController::PidTerms DepthHoldController::computePidTermsWithMeasuredRate(
   double error,
   double measured_rate,
@@ -621,7 +486,6 @@ DepthHoldController::PidTerms DepthHoldController::computePidTermsWithMeasuredRa
     state.integral = std::clamp(state.integral, -antiwindup, antiwindup);
   }
 
-  state.previous_error = error;
 
   return {
     kp * error,
@@ -665,7 +529,9 @@ void DepthHoldController::publishTelemetry(
   double torque_z,
   const std::array<PidTerms, 4> & pid_terms)
 {
-  if (output_rt_pub_ && output_rt_pub_->trylock()) {
+  if (output_rt_pub_ && output_pub_->get_subscription_count() > 0 &&
+    output_rt_pub_->trylock())
+  {
     output_rt_pub_->msg_.force.x = force_x;
     output_rt_pub_->msg_.force.y = force_y;
     output_rt_pub_->msg_.force.z = force_z;
@@ -675,7 +541,9 @@ void DepthHoldController::publishTelemetry(
     output_rt_pub_->unlockAndPublish();
   }
 
-  if (pid_terms_rt_pub_ && pid_terms_rt_pub_->trylock()) {
+  if (pid_terms_rt_pub_ && pid_terms_pub_->get_subscription_count() > 0 &&
+    pid_terms_rt_pub_->trylock())
+  {
     auto & data = pid_terms_rt_pub_->msg_.data;
     for (size_t axis = 0; axis < pid_terms.size(); ++axis) {
       const size_t offset = axis * 3;
@@ -706,7 +574,7 @@ DepthHoldController::on_export_reference_interfaces()
 
 bool DepthHoldController::on_set_chained_mode(bool chained_mode)
 {
-  chained_mode_ = chained_mode;
+  debug_stats_.setChainedMode(chained_mode);
   if (chained_mode) {
     RCLCPP_INFO(get_node()->get_logger(), "DepthHoldController switched to chained mode");
   } else {
@@ -722,18 +590,17 @@ bool DepthHoldController::on_set_chained_mode(bool chained_mode)
 
 controller_interface::return_type DepthHoldController::update_reference_from_subscribers()
 {
-  auto feedforward_msg = feedforward_buffer_.readFromRT();
-
-  if (!feedforward_msg || !(*feedforward_msg)) {
+  const WrenchMsg * feedforward_msg = feedforward_input_.read();
+  if (!feedforward_msg) {
     return controller_interface::return_type::OK;
   }
 
-  reference_interfaces_[0] = (*feedforward_msg)->force.x;
-  reference_interfaces_[1] = (*feedforward_msg)->force.y;
-  reference_interfaces_[2] = (*feedforward_msg)->force.z;
-  reference_interfaces_[3] = (*feedforward_msg)->torque.x;
-  reference_interfaces_[4] = (*feedforward_msg)->torque.y;
-  reference_interfaces_[5] = (*feedforward_msg)->torque.z;
+  reference_interfaces_[0] = feedforward_msg->force.x;
+  reference_interfaces_[1] = feedforward_msg->force.y;
+  reference_interfaces_[2] = feedforward_msg->force.z;
+  reference_interfaces_[3] = feedforward_msg->torque.x;
+  reference_interfaces_[4] = feedforward_msg->torque.y;
+  reference_interfaces_[5] = feedforward_msg->torque.z;
 
   return controller_interface::return_type::OK;
 }
@@ -742,15 +609,24 @@ controller_interface::return_type DepthHoldController::update_and_write_commands
   const rclcpp::Time &,
   const rclcpp::Duration & period)
 {
-  const auto update_start = debug_enabled_ ? std::chrono::steady_clock::now() :
-    std::chrono::steady_clock::time_point{};
-  auto navigator_msg = navigator_buffer_.readFromRT();
-
-  if (!navigator_msg || !(*navigator_msg)) {
+  const auto update_start = debug_stats_.start();
+  std::lock_guard<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
+  const NavigatorMsg * navigator = navigation_.read();
+  if (!navigator) {
     return controller_interface::return_type::OK;
   }
 
-  const auto & orientation = (*navigator_msg)->position.orientation;
+  if (navigation_.lost()) {
+    roll_pid_ = AxisPidState{};
+    pitch_pid_ = AxisPidState{};
+    yaw_pid_ = AxisPidState{};
+    depth_pid_ = AxisPidState{};
+    body_force_output_.send(WrenchMsg{});
+    debug_stats_.record(update_start, period);
+    return controller_interface::return_type::OK;
+  }
+
+  const auto & orientation = navigator->position.orientation;
   tf2::Quaternion q(
     orientation.x,
     orientation.y,
@@ -762,7 +638,7 @@ controller_interface::return_type DepthHoldController::update_and_write_commands
   double yaw = 0.0;
   tf2::Matrix3x3(q).getRPY(roll, pitch, yaw);
 
-  const double depth = (*navigator_msg)->position.position.z;
+  const double depth = navigator->position.position.z;
 
   if (
     !roll_setpoint_initialized_ ||
@@ -862,8 +738,8 @@ controller_interface::return_type DepthHoldController::update_and_write_commands
   const double pitch_error = wrapAngle(pitch_setpoint_ - pitch);
   const double yaw_error = wrapAngle(yaw_setpoint_ - yaw);
   const double depth_error = depth_setpoint_ - depth;
-  const auto & linear_velocity = (*navigator_msg)->body_velocity.linear;
-  const auto & angular_velocity = (*navigator_msg)->body_velocity.angular;
+  const auto & linear_velocity = navigator->body_velocity.linear;
+  const auto & angular_velocity = navigator->body_velocity.angular;
 
   std::array<PidTerms, 4> pid_terms;
   pid_terms[0] = computePidTermsWithMeasuredRate(
@@ -894,15 +770,14 @@ controller_interface::return_type DepthHoldController::update_and_write_commands
     yaw_feedforward +
     pid_terms[2].proportional + pid_terms[2].integral + pid_terms[2].derivative;
 
-  if (body_force_rt_pub_ && body_force_rt_pub_->trylock()) {
-    body_force_rt_pub_->msg_.force.x = force_x;
-    body_force_rt_pub_->msg_.force.y = force_y;
-    body_force_rt_pub_->msg_.force.z = force_z;
-    body_force_rt_pub_->msg_.torque.x = torque_x;
-    body_force_rt_pub_->msg_.torque.y = torque_y;
-    body_force_rt_pub_->msg_.torque.z = torque_z;
-    body_force_rt_pub_->unlockAndPublish();
-  }
+  WrenchMsg command;
+  command.force.x = force_x;
+  command.force.y = force_y;
+  command.force.z = force_z;
+  command.torque.x = torque_x;
+  command.torque.y = torque_y;
+  command.torque.z = torque_z;
+  body_force_output_.send(command);
 
   publishTelemetry(force_x, force_y, force_z, torque_x, torque_y, torque_z, pid_terms);
 
@@ -910,37 +785,8 @@ controller_interface::return_type DepthHoldController::update_and_write_commands
   pitch_feedforward_active_ = allow_roll_pitch && has_pitch_feedforward;
   yaw_feedforward_active_ = has_yaw_feedforward;
   depth_feedforward_active_ = has_depth_feedforward;
-  first_update_ = false;
 
-  if (debug_enabled_) {
-    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
-      std::chrono::steady_clock::now() - update_start).count();
-    const uint64_t elapsed_us = static_cast<uint64_t>(std::max<int64_t>(elapsed, 0));
-    const uint64_t target_period_us = static_cast<uint64_t>(
-      std::max<int64_t>(period.nanoseconds() / 1000, 0));
-    debug_desired_period_us_.store(target_period_us, std::memory_order_relaxed);
-    debug_cycle_count_.fetch_add(1, std::memory_order_relaxed);
-    debug_total_update_us_.fetch_add(elapsed_us, std::memory_order_relaxed);
-    debug_last_update_us_.store(elapsed_us, std::memory_order_relaxed);
-
-    uint64_t current_max = debug_max_update_us_.load(std::memory_order_relaxed);
-    while (elapsed_us > current_max &&
-      !debug_max_update_us_.compare_exchange_weak(
-        current_max, elapsed_us, std::memory_order_relaxed, std::memory_order_relaxed))
-    {
-    }
-
-    uint64_t current_min = debug_min_update_us_.load(std::memory_order_relaxed);
-    while (elapsed_us < current_min &&
-      !debug_min_update_us_.compare_exchange_weak(
-        current_min, elapsed_us, std::memory_order_relaxed, std::memory_order_relaxed))
-    {
-    }
-
-    if (target_period_us > 0 && elapsed_us > target_period_us) {
-      debug_deadline_miss_count_.fetch_add(1, std::memory_order_relaxed);
-    }
-  }
+  debug_stats_.record(update_start, period);
 
   return controller_interface::return_type::OK;
 }

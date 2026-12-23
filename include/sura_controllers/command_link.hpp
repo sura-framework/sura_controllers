@@ -1,0 +1,196 @@
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+
+#include "rclcpp/rclcpp.hpp"
+#include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "realtime_tools/mutex.hpp"
+#include "realtime_tools/realtime_buffer.hpp"
+#include "realtime_tools/realtime_publisher.hpp"
+
+namespace sura_controllers
+{
+
+// The controllers stay independent: each one keeps its own command topic, and anything
+// (the arbitrator, teleop, a script...) can write to that topic at any moment.
+//
+// What these classes add is a direct path in memory for the commands that travel between
+// two controllers of the same controller_manager. The upstream controller still publishes
+// its topic, but the downstream one reads the value in the same control cycle instead of
+// waiting for the message to go through DDS and the executor.
+
+template<typename MessageT>
+struct CommandSample
+{
+  MessageT message{};
+  uint64_t sequence{0};
+  int64_t stamp_ns{0};
+};
+
+inline int64_t commandClockNanoseconds()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// Last command written to a topic from inside this process. One per topic name.
+template<typename MessageT>
+class CommandLink
+{
+public:
+  static std::shared_ptr<CommandLink> get(const std::string & resolved_topic)
+  {
+    static std::mutex registry_mutex;
+    static std::map<std::string, std::weak_ptr<CommandLink>> registry;
+
+    std::lock_guard<std::mutex> lock(registry_mutex);
+    auto link = registry[resolved_topic].lock();
+    if (!link) {
+      link = std::make_shared<CommandLink>();
+      registry[resolved_topic] = link;
+    }
+    return link;
+  }
+
+  void write(const MessageT & message)
+  {
+    std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
+    sample_.message = message;
+    sample_.stamp_ns = commandClockNanoseconds();
+    ++sample_.sequence;
+  }
+
+  CommandSample<MessageT> read() const
+  {
+    std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
+    return sample_;
+  }
+
+private:
+  // Writers and readers normally run in the same control thread, so it is never contended.
+  mutable realtime_tools::prio_inherit_mutex mutex_;
+  CommandSample<MessageT> sample_;
+};
+
+// Command output of a controller: topic plus direct path.
+template<typename MessageT>
+class CommandOutput
+{
+public:
+  void configure(rclcpp_lifecycle::LifecycleNode & node, const std::string & topic)
+  {
+    publisher_ = node.create_publisher<MessageT>(topic, rclcpp::SystemDefaultsQoS());
+    realtime_publisher_ =
+      std::make_shared<realtime_tools::RealtimePublisher<MessageT>>(publisher_);
+    link_ = CommandLink<MessageT>::get(publisher_->get_topic_name());
+  }
+
+  // Real-time safe.
+  void send(const MessageT & message)
+  {
+    if (!link_) {
+      return;
+    }
+    link_->write(message);
+    if (realtime_publisher_->trylock()) {
+      realtime_publisher_->msg_ = message;
+      realtime_publisher_->unlockAndPublish();
+    }
+  }
+
+private:
+  typename rclcpp::Publisher<MessageT>::SharedPtr publisher_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<MessageT>> realtime_publisher_;
+  std::shared_ptr<CommandLink<MessageT>> link_;
+};
+
+// Command input of a controller. The last command received wins, wherever it comes from.
+// A message from another process is always applied for at least one control cycle, even
+// if an upstream controller is writing on every cycle.
+template<typename MessageT>
+class CommandInput
+{
+public:
+  void configure(rclcpp_lifecycle::LifecycleNode & node, const std::string & topic)
+  {
+    // Publications of this process arrive through the link, so DDS must not deliver them
+    // a second time (and later).
+    rclcpp::SubscriptionOptions options;
+    options.ignore_local_publications = true;
+    subscription_ = node.create_subscription<MessageT>(
+      topic, rclcpp::SystemDefaultsQoS(),
+      [this](const typename MessageT::SharedPtr message)
+      {
+        external_.writeFromNonRT(
+          CommandSample<MessageT>{*message, ++received_, commandClockNanoseconds()});
+      },
+      options);
+    link_ = CommandLink<MessageT>::get(subscription_->get_topic_name());
+  }
+
+  // Call it from on_activate. Commands received while the controller was inactive are
+  // sorted by arrival time.
+  void activate()
+  {
+    just_activated_ = true;
+  }
+
+  // Forget every command received so far.
+  void clear()
+  {
+    if (link_) {
+      seen_external_ = external_.readFromRT()->sequence;
+      seen_local_ = link_->read().sequence;
+    }
+    has_command_ = false;
+    just_activated_ = false;
+  }
+
+  // Real-time safe. Returns nullptr until the first command arrives.
+  const MessageT * read()
+  {
+    if (!link_) {
+      return nullptr;
+    }
+
+    const CommandSample<MessageT> & external = *external_.readFromRT();
+    const CommandSample<MessageT> local = link_->read();
+    const bool external_is_new = external.sequence != seen_external_;
+    const bool local_is_new = local.sequence != seen_local_;
+    const bool local_is_later =
+      just_activated_ && local_is_new && local.stamp_ns > external.stamp_ns;
+
+    if (external_is_new && !local_is_later) {
+      command_ = external.message;
+      has_command_ = true;
+    } else if (local_is_new) {
+      command_ = local.message;
+      has_command_ = true;
+    }
+
+    seen_external_ = external.sequence;
+    seen_local_ = local.sequence;
+    just_activated_ = false;
+    return has_command_ ? &command_ : nullptr;
+  }
+
+private:
+  typename rclcpp::Subscription<MessageT>::SharedPtr subscription_;
+  std::shared_ptr<CommandLink<MessageT>> link_;
+  realtime_tools::RealtimeBuffer<CommandSample<MessageT>> external_;
+  uint64_t received_{0};  // only touched by the subscription callback
+
+  MessageT command_{};
+  uint64_t seen_external_{0};
+  uint64_t seen_local_{0};
+  bool has_command_{false};
+  bool just_activated_{false};
+};
+
+}  // namespace sura_controllers

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <future>
 #include <limits>
 #include <memory>
 #include <set>
@@ -17,6 +16,7 @@ namespace
 {
 constexpr uint8_t kMinPriority = 1;
 constexpr uint8_t kMaxPriority = 100;
+constexpr std::chrono::seconds kSwitchTimeout{2};
 
 std::string stripSlashes(std::string value)
 {
@@ -174,15 +174,12 @@ ControllerArbitrator::CallbackReturn ControllerArbitrator::on_configure(
       this,
       std::placeholders::_1,
       std::placeholders::_2));
-  const auto switch_proxy_options =
-    rclcpp::NodeOptions().use_global_arguments(false);
-  switch_proxy_node_ = std::make_shared<rclcpp::Node>(
-    "controller_arbitrator_switch_proxy_client",
-    switch_proxy_options);
   controller_manager_switch_client_ =
-    switch_proxy_node_->create_client<controller_manager_msgs::srv::SwitchController>(
-      controller_manager_switch_service_);
+    create_client<controller_manager_msgs::srv::SwitchController>(
+    controller_manager_switch_service_);
 
+  // Intents are published as soon as they arrive. The timer only drops the expired ones
+  // and refreshes the current winner.
   const auto period = std::chrono::duration<double>(1.0 / arbitration_frequency_hz_);
   arbitration_timer_ = create_wall_timer(
     std::chrono::duration_cast<std::chrono::nanoseconds>(period),
@@ -480,9 +477,20 @@ void ControllerArbitrator::handleWrenchCommand(
 
 void ControllerArbitrator::storeIntent(Intent intent)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
-  intents_[makeIntentKey(intent.requester, intent.controller)] = std::move(intent);
-  zero_published_after_idle_ = false;
+  bool is_winner = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto key = makeWinnerKey(intent);
+    intents_[key] = std::move(intent);
+    zero_published_after_idle_ = false;
+    removeExpiredIntents(now());
+    const auto winner = selectWinnerLocked();
+    is_winner = winner && makeWinnerKey(*winner) == key;
+  }
+
+  if (is_winner) {
+    arbitrationTick();
+  }
 }
 
 void ControllerArbitrator::handleClearControllerIntents(
@@ -613,48 +621,70 @@ void ControllerArbitrator::handleControllerInterlock(
 }
 
 void ControllerArbitrator::handleSwitchController(
-  const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request,
-  std::shared_ptr<controller_manager_msgs::srv::SwitchController::Response> response)
+  const std::shared_ptr<rmw_request_id_t> request_id,
+  const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request)
 {
+  using SwitchController = controller_manager_msgs::srv::SwitchController;
+
+  const auto reject = [this, request_id]() {
+      SwitchController::Response response;
+      response.ok = false;
+      switch_service_->send_response(*request_id, response);
+    };
+
+  bool blocked = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     for (const auto & controller : request->activate_controllers) {
       if (isControllerBlockedLocked(controller)) {
-        response->ok = false;
         RCLCPP_WARN(
           get_logger(),
           "Rejecting switch request: controller '%s' is blocked by safety interlock",
           controller.c_str());
-        return;
+        blocked = true;
+        break;
       }
     }
   }
+  if (blocked) {
+    reject();
+    return;
+  }
 
-  if (!controller_manager_switch_client_->wait_for_service(std::chrono::milliseconds(200))) {
-    response->ok = false;
+  if (!controller_manager_switch_client_->service_is_ready()) {
     RCLCPP_WARN(
       get_logger(),
       "Controller manager switch service '%s' is not available",
       controller_manager_switch_service_.c_str());
+    reject();
     return;
   }
 
-  auto forward_request =
-    std::make_shared<controller_manager_msgs::srv::SwitchController::Request>(*request);
-  auto future = controller_manager_switch_client_->async_send_request(forward_request);
+  // The answer is sent when the controller manager replies, so commands keep flowing while
+  // a switch is in progress.
+  const uint64_t switch_id = ++switch_counter_;
+  pending_switches_[switch_id] = create_wall_timer(
+    kSwitchTimeout,
+    [this, switch_id, reject]() {
+      RCLCPP_ERROR(get_logger(), "Controller manager switch request timed out");
+      reject();
+      // Keep the timer alive until this lambda, which it owns, has finished.
+      const auto timer = pending_switches_[switch_id];
+      timer->cancel();
+      pending_switches_.erase(switch_id);
+    });
 
-  const auto result = rclcpp::spin_until_future_complete(
-    switch_proxy_node_,
-    future,
-    std::chrono::seconds(2));
-
-  if (result != rclcpp::FutureReturnCode::SUCCESS) {
-    response->ok = false;
-    RCLCPP_ERROR(get_logger(), "Controller manager switch request timed out");
-    return;
-  }
-
-  response->ok = future.get()->ok;
+  controller_manager_switch_client_->async_send_request(
+    std::make_shared<SwitchController::Request>(*request),
+    [this, switch_id, request_id](rclcpp::Client<SwitchController>::SharedFuture future) {
+      const auto pending = pending_switches_.find(switch_id);
+      if (pending == pending_switches_.end()) {
+        return;  // already answered as timed out
+      }
+      pending->second->cancel();
+      pending_switches_.erase(pending);
+      switch_service_->send_response(*request_id, *future.get());
+    });
 }
 
 void ControllerArbitrator::arbitrationTick()
@@ -834,7 +864,7 @@ void ControllerArbitrator::cleanupResources()
   interlock_service_.reset();
   switch_service_.reset();
   controller_manager_switch_client_.reset();
-  switch_proxy_node_.reset();
+  pending_switches_.clear();
   arbitration_timer_.reset();
   velocity_publishers_.clear();
   position_hold_feedforward_pub_.reset();

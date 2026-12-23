@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -98,8 +99,8 @@ private:
     const std::shared_ptr<sura_msgs::srv::ControllerInterlock::Request> request,
     std::shared_ptr<sura_msgs::srv::ControllerInterlock::Response> response);
   void handleSwitchController(
-    const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request,
-    std::shared_ptr<controller_manager_msgs::srv::SwitchController::Response> response);
+    const std::shared_ptr<rmw_request_id_t> request_id,
+    const std::shared_ptr<controller_manager_msgs::srv::SwitchController::Request> request);
 
   void arbitrationTick();
   void removeExpiredIntents(const rclcpp::Time & now);
@@ -135,9 +136,10 @@ private:
   rclcpp::Service<sura_msgs::srv::ClearControllerIntents>::SharedPtr clear_service_;
   rclcpp::Service<sura_msgs::srv::ControllerInterlock>::SharedPtr interlock_service_;
   rclcpp::Service<controller_manager_msgs::srv::SwitchController>::SharedPtr switch_service_;
-  rclcpp::Node::SharedPtr switch_proxy_node_;
   rclcpp::Client<controller_manager_msgs::srv::SwitchController>::SharedPtr
     controller_manager_switch_client_;
+  std::map<uint64_t, rclcpp::TimerBase::SharedPtr> pending_switches_;
+  uint64_t switch_counter_{0};
   rclcpp::TimerBase::SharedPtr arbitration_timer_;
 
   std::map<std::string, rclcpp_lifecycle::LifecyclePublisher<VelocityMsg>::SharedPtr>

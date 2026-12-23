@@ -25,50 +25,6 @@ int64_t steadyTimeNanoseconds()
 }
 }  // namespace
 
-void PositionHoldController::resetDebugStats()
-{
-  debug_desired_period_us_.store(0, std::memory_order_relaxed);
-  debug_cycle_count_.store(0, std::memory_order_relaxed);
-  debug_deadline_miss_count_.store(0, std::memory_order_relaxed);
-  debug_total_update_us_.store(0, std::memory_order_relaxed);
-  debug_last_update_us_.store(0, std::memory_order_relaxed);
-  debug_max_update_us_.store(0, std::memory_order_relaxed);
-  debug_min_update_us_.store(
-    std::numeric_limits<uint64_t>::max(), std::memory_order_relaxed);
-}
-
-void PositionHoldController::publishDebugStats()
-{
-  if (!debug_enabled_ || !debug_pub_) {
-    return;
-  }
-
-  sura_msgs::msg::ControllerDebug msg;
-  const uint64_t cycle_count = debug_cycle_count_.load(std::memory_order_relaxed);
-  const uint64_t total_update_us = debug_total_update_us_.load(std::memory_order_relaxed);
-  const uint64_t min_update_us = debug_min_update_us_.load(std::memory_order_relaxed);
-
-  msg.header.stamp = get_node()->now();
-  msg.controller_name = get_node()->get_name();
-  msg.active = controller_active_;
-  msg.chained_mode = chained_mode_;
-  msg.desired_period_us =
-    static_cast<double>(debug_desired_period_us_.load(std::memory_order_relaxed));
-  msg.last_update_us =
-    static_cast<double>(debug_last_update_us_.load(std::memory_order_relaxed));
-  msg.avg_update_us =
-    cycle_count > 0 ? static_cast<double>(total_update_us) / static_cast<double>(cycle_count) : 0.0;
-  msg.max_update_us =
-    static_cast<double>(debug_max_update_us_.load(std::memory_order_relaxed));
-  msg.min_update_us = static_cast<double>(
-    min_update_us == std::numeric_limits<uint64_t>::max() ? 0ULL : min_update_us);
-  msg.deadline_miss_count =
-    debug_deadline_miss_count_.load(std::memory_order_relaxed);
-  msg.cycle_count = cycle_count;
-
-  debug_pub_->publish(msg);
-}
-
 controller_interface::CallbackReturn PositionHoldController::on_init()
 {
   try {
@@ -80,7 +36,6 @@ controller_interface::CallbackReturn PositionHoldController::on_init()
     auto_declare<std::string>("navigator_topic", "navigator/navigation");
     auto_declare<std::string>("output_topic", "position_hold/output");
     auto_declare<std::string>("pid_terms_topic", "position_hold/pid_terms");
-    auto_declare<std::string>("body_velocity_controller_name", "body_velocity");
     auto_declare<std::string>("body_velocity_setpoint_topic", "body_velocity/setpoint");
     auto_declare<std::string>("setpoint_frame_id", "world_ned");
 
@@ -153,13 +108,9 @@ controller_interface::CallbackReturn PositionHoldController::on_configure(
   navigator_topic_ = get_node()->get_parameter("navigator_topic").as_string();
   output_topic_ = get_node()->get_parameter("output_topic").as_string();
   pid_terms_topic_ = get_node()->get_parameter("pid_terms_topic").as_string();
-  body_velocity_controller_name_ =
-    get_node()->get_parameter("body_velocity_controller_name").as_string();
   body_velocity_setpoint_topic_ =
     get_node()->get_parameter("body_velocity_setpoint_topic").as_string();
   setpoint_frame_id_ = get_node()->get_parameter("setpoint_frame_id").as_string();
-  debug_enabled_ = get_node()->get_parameter("debug.enabled").as_bool();
-  debug_topic_ = get_node()->get_parameter("debug.topic").as_string();
 
   kp_x_ = get_node()->get_parameter("kp_x").as_double();
   ki_x_ = get_node()->get_parameter("ki_x").as_double();
@@ -230,24 +181,14 @@ controller_interface::CallbackReturn PositionHoldController::on_configure(
       last_reposition_feedforward_time_ns_.store(steadyTimeNanoseconds());
     });
 
-  navigator_sub_ = get_node()->create_subscription<NavigatorMsg>(
-    navigator_topic_,
-    rclcpp::SystemDefaultsQoS(),
-    [this](const NavigatorMsg::SharedPtr msg)
-    {
-      navigator_buffer_.writeFromNonRT(msg);
-    });
+  navigation_.configure(*get_node(), navigator_topic_);
 
   setpoint_pub_ = get_node()->create_publisher<PoseStampedMsg>(
     setpoint_topic_,
     rclcpp::SystemDefaultsQoS());
   setpoint_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<PoseStampedMsg>>(setpoint_pub_);
-  body_velocity_setpoint_pub_ = get_node()->create_publisher<TwistMsg>(
-    body_velocity_setpoint_topic_,
-    rclcpp::SystemDefaultsQoS());
-  body_velocity_setpoint_rt_pub_ =
-    std::make_shared<realtime_tools::RealtimePublisher<TwistMsg>>(body_velocity_setpoint_pub_);
+  body_velocity_output_.configure(*get_node(), body_velocity_setpoint_topic_);
   output_pub_ = get_node()->create_publisher<TwistMsg>(
     output_topic_,
     rclcpp::SystemDefaultsQoS());
@@ -259,20 +200,10 @@ controller_interface::CallbackReturn PositionHoldController::on_configure(
   pid_terms_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>>(pid_terms_pub_);
   pid_terms_rt_pub_->msg_.data.resize(18, 0.0);
-  debug_pub_.reset();
-  debug_timer_.reset();
-  resetDebugStats();
-
-  if (debug_enabled_) {
-    debug_pub_ =
-      get_node()->create_publisher<sura_msgs::msg::ControllerDebug>(debug_topic_, 10);
-    debug_timer_ = get_node()->create_wall_timer(
-      std::chrono::seconds(1),
-      [this]()
-      {
-        publishDebugStats();
-      });
-  }
+  debug_stats_.configure(
+    *get_node(),
+    get_node()->get_parameter("debug.enabled").as_bool(),
+    get_node()->get_parameter("debug.topic").as_string());
 
   reference_interface_names_ = {
     "position.x",
@@ -303,7 +234,7 @@ controller_interface::CallbackReturn PositionHoldController::on_configure(
 controller_interface::CallbackReturn PositionHoldController::on_activate(
   const rclcpp_lifecycle::State &)
 {
-  controller_active_ = true;
+  debug_stats_.activate();
   resetPidStates();
   current_setpoint_ = PoseStampedMsg{};
   current_feedforward_ = TwistMsg{};
@@ -318,9 +249,7 @@ controller_interface::CallbackReturn PositionHoldController::on_activate(
     reference_interfaces_.begin(),
     reference_interfaces_.end(),
     std::numeric_limits<double>::quiet_NaN());
-  resetDebugStats();
-
-  publishZeroBodyVelocitySetpoint();
+  body_velocity_output_.send(TwistMsg{});
 
   return controller_interface::CallbackReturn::SUCCESS;
 }
@@ -328,7 +257,6 @@ controller_interface::CallbackReturn PositionHoldController::on_activate(
 controller_interface::CallbackReturn PositionHoldController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
-  controller_active_ = false;
   resetPidStates();
   current_feedforward_ = TwistMsg{};
   current_reposition_feedforward_ = TwistMsg{};
@@ -343,11 +271,9 @@ controller_interface::CallbackReturn PositionHoldController::on_deactivate(
     reference_interfaces_.end(),
     std::numeric_limits<double>::quiet_NaN());
 
-  publishZeroBodyVelocitySetpoint();
+  body_velocity_output_.send(TwistMsg{});
 
-  if (debug_enabled_ && debug_pub_) {
-    publishDebugStats();
-  }
+  debug_stats_.deactivate();
 
   return controller_interface::CallbackReturn::SUCCESS;
 }
@@ -359,6 +285,7 @@ rcl_interfaces::msg::SetParametersResult PositionHoldController::parametersCallb
   result.successful = true;
   result.reason = "success";
 
+  std::unique_lock<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
   for (const auto & param : params) {
     const auto & name = param.get_name();
 
@@ -424,30 +351,9 @@ rcl_interfaces::msg::SetParametersResult PositionHoldController::parametersCallb
       feedforward_timeout_ = std::max(0.0, param.as_double());
     }
   }
+  lock.unlock();
 
   return result;
-}
-
-double PositionHoldController::computePid(
-  double error,
-  double dt,
-  double kp,
-  double ki,
-  double kd,
-  double antiwindup,
-  AxisPidState & state)
-{
-  const double safe_dt = dt > 0.0 ? dt : 1e-6;
-  state.integral += error * safe_dt;
-
-  if (antiwindup > 0.0) {
-    state.integral = std::clamp(state.integral, -antiwindup, antiwindup);
-  }
-
-  const double derivative = (error - state.previous_error) / safe_dt;
-  state.previous_error = error;
-
-  return (kp * error) + (ki * state.integral) + (kd * derivative);
 }
 
 PositionHoldController::PidTerms PositionHoldController::computePidTerms(
@@ -558,7 +464,9 @@ void PositionHoldController::publishTelemetry(
   double angular_z,
   const std::array<PidTerms, 6> & pid_terms)
 {
-  if (output_rt_pub_ && output_rt_pub_->trylock()) {
+  if (output_rt_pub_ && output_pub_->get_subscription_count() > 0 &&
+    output_rt_pub_->trylock())
+  {
     output_rt_pub_->msg_.linear.x = linear_x;
     output_rt_pub_->msg_.linear.y = linear_y;
     output_rt_pub_->msg_.linear.z = linear_z;
@@ -568,7 +476,9 @@ void PositionHoldController::publishTelemetry(
     output_rt_pub_->unlockAndPublish();
   }
 
-  if (pid_terms_rt_pub_ && pid_terms_rt_pub_->trylock()) {
+  if (pid_terms_rt_pub_ && pid_terms_pub_->get_subscription_count() > 0 &&
+    pid_terms_rt_pub_->trylock())
+  {
     auto & data = pid_terms_rt_pub_->msg_.data;
     for (size_t axis = 0; axis < pid_terms.size(); ++axis) {
       const size_t offset = axis * 3;
@@ -577,25 +487,6 @@ void PositionHoldController::publishTelemetry(
       data[offset + 2] = pid_terms[axis].derivative;
     }
     pid_terms_rt_pub_->unlockAndPublish();
-  }
-}
-
-void PositionHoldController::publishBodyVelocitySetpoint(const TwistMsg & command)
-{
-  if (!body_velocity_setpoint_rt_pub_) {
-    return;
-  }
-
-  if (body_velocity_setpoint_rt_pub_->trylock()) {
-    body_velocity_setpoint_rt_pub_->msg_ = command;
-    body_velocity_setpoint_rt_pub_->unlockAndPublish();
-  }
-}
-
-void PositionHoldController::publishZeroBodyVelocitySetpoint()
-{
-  if (body_velocity_setpoint_pub_) {
-    body_velocity_setpoint_pub_->publish(TwistMsg{});
   }
 }
 
@@ -644,7 +535,7 @@ PositionHoldController::on_export_reference_interfaces()
 
 bool PositionHoldController::on_set_chained_mode(bool chained_mode)
 {
-  chained_mode_ = chained_mode;
+  debug_stats_.setChainedMode(chained_mode);
   if (chained_mode) {
     RCLCPP_INFO(get_node()->get_logger(), "PositionHoldController switched to chained mode");
   } else {
@@ -676,19 +567,25 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   const rclcpp::Time & time,
   const rclcpp::Duration & period)
 {
-  const auto update_start = debug_enabled_ ? std::chrono::steady_clock::now() :
-    std::chrono::steady_clock::time_point{};
-  auto navigator_msg = navigator_buffer_.readFromRT();
+  const auto update_start = debug_stats_.start();
+  std::lock_guard<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
+  const NavigatorMsg * navigator = navigation_.read();
+  if (!navigator) {
+    body_velocity_output_.send(TwistMsg{});
+    return controller_interface::return_type::OK;
+  }
 
-  if (!navigator_msg || !(*navigator_msg)) {
-    publishBodyVelocitySetpoint(TwistMsg{});
+  if (navigation_.lost()) {
+    resetPidStates();
+    body_velocity_output_.send(TwistMsg{});
+    debug_stats_.record(update_start, period);
     return controller_interface::return_type::OK;
   }
 
   update_reference_from_subscribers();
 
   if (!setpoint_initialized_) {
-    setSetpointFromNavigator(*(*navigator_msg));
+    setSetpointFromNavigator(*navigator);
     publishCurrentSetpoint(time);
   }
 
@@ -754,12 +651,12 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   // Reposition feedforward is for manual jog/teleop. It deliberately rebases the hold
   // setpoint to the current pose, so releasing the joystick holds the new position.
   if (has_reposition_feedforward || reposition_feedforward_active_) {
-    setSetpointFromNavigator(*(*navigator_msg));
+    setSetpointFromNavigator(*navigator);
     publishCurrentSetpoint(time);
     resetPidStates();
   }
 
-  const auto & current_pose = (*navigator_msg)->position;
+  const auto & current_pose = navigator->position;
   const auto & setpoint_pose = current_setpoint_.pose;
 
   tf2::Quaternion q_current(
@@ -798,7 +695,7 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   yaw_error = wrapAngle(yaw_error);
 
   const double dt = period.seconds();
-  const auto & angular_velocity = (*navigator_msg)->body_velocity.angular;
+  const auto & angular_velocity = navigator->body_velocity.angular;
 
   // If a temporary override starts or ends, seed the PID previous errors with the
   // current errors. This avoids a derivative kick when the vehicle is displaced
@@ -870,7 +767,7 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   body_velocity_command.angular.x = angular_x_command;
   body_velocity_command.angular.y = angular_y_command;
   body_velocity_command.angular.z = angular_z_command;
-  publishBodyVelocitySetpoint(body_velocity_command);
+  body_velocity_output_.send(body_velocity_command);
 
   publishTelemetry(
     linear_x_command,
@@ -884,35 +781,7 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   feedforward_active_ = has_feedforward;
   reposition_feedforward_active_ = has_reposition_feedforward;
 
-  if (debug_enabled_) {
-    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
-      std::chrono::steady_clock::now() - update_start).count();
-    const uint64_t elapsed_us = static_cast<uint64_t>(std::max<int64_t>(elapsed, 0));
-    const uint64_t target_period_us = static_cast<uint64_t>(
-      std::max<int64_t>(period.nanoseconds() / 1000, 0));
-    debug_desired_period_us_.store(target_period_us, std::memory_order_relaxed);
-    debug_cycle_count_.fetch_add(1, std::memory_order_relaxed);
-    debug_total_update_us_.fetch_add(elapsed_us, std::memory_order_relaxed);
-    debug_last_update_us_.store(elapsed_us, std::memory_order_relaxed);
-
-    uint64_t current_max = debug_max_update_us_.load(std::memory_order_relaxed);
-    while (elapsed_us > current_max &&
-      !debug_max_update_us_.compare_exchange_weak(
-        current_max, elapsed_us, std::memory_order_relaxed, std::memory_order_relaxed))
-    {
-    }
-
-    uint64_t current_min = debug_min_update_us_.load(std::memory_order_relaxed);
-    while (elapsed_us < current_min &&
-      !debug_min_update_us_.compare_exchange_weak(
-        current_min, elapsed_us, std::memory_order_relaxed, std::memory_order_relaxed))
-    {
-    }
-
-    if (target_period_us > 0 && elapsed_us > target_period_us) {
-      debug_deadline_miss_count_.fetch_add(1, std::memory_order_relaxed);
-    }
-  }
+  debug_stats_.record(update_start, period);
 
   return controller_interface::return_type::OK;
 }

@@ -16,6 +16,7 @@
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "realtime_tools/realtime_buffer.hpp"
 #include "realtime_tools/realtime_publisher.hpp"
+#include "sura_controllers/command_link.hpp"
 #include "sura_msgs/msg/navigator.hpp"
 
 namespace sura_controllers::auv
@@ -177,8 +178,7 @@ private:
 
   rclcpp::Subscription<NavigatorMsg>::SharedPtr navigator_sub_;
   rclcpp::Subscription<PoseStampedMsg>::SharedPtr setpoint_sub_;
-  rclcpp::Publisher<WrenchMsg>::SharedPtr body_force_pub_;
-  std::shared_ptr<realtime_tools::RealtimePublisher<WrenchMsg>> body_force_rt_pub_;
+  CommandOutput<WrenchMsg> body_force_output_;
 
   realtime_tools::RealtimeBuffer<std::shared_ptr<NavigatorMsg>> navigator_buffer_;
   realtime_tools::RealtimeBuffer<std::shared_ptr<PoseStampedMsg>> setpoint_buffer_;
@@ -191,10 +191,7 @@ private:
 
   std::string navigator_topic_;
   std::string setpoint_topic_;
-  std::string body_force_controller_name_;
   std::string body_force_command_topic_;
-  std::string world_frame_id_;
-  std::string base_frame_id_;
   std::string fallback_mode_;
   std::array<bool, kInputSize> mpc_control_axes_{{true, true, true, true}};
 

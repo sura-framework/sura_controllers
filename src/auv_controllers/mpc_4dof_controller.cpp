@@ -339,10 +339,7 @@ controller_interface::CallbackReturn Mpc4dofController::on_init()
   try {
     auto_declare<std::string>("navigator_topic", "navigator/navigation");
     auto_declare<std::string>("setpoint_topic", "mpc_4dof/setpoint");
-    auto_declare<std::string>("body_force_controller_name", "body_force");
     auto_declare<std::string>("body_force_command_topic", "body_force/command");
-    auto_declare<std::string>("world_frame_id", "world_ned");
-    auto_declare<std::string>("base_frame_id", "");
     auto_declare<int>("prediction_horizon", 10);
     auto_declare<double>("prediction_dt", 0.05);
     auto_declare<double>("mpc_rate", 20.0);
@@ -391,10 +388,7 @@ controller_interface::CallbackReturn Mpc4dofController::on_configure(
 {
   navigator_topic_ = get_node()->get_parameter("navigator_topic").as_string();
   setpoint_topic_ = get_node()->get_parameter("setpoint_topic").as_string();
-  body_force_controller_name_ = get_node()->get_parameter("body_force_controller_name").as_string();
   body_force_command_topic_ = get_node()->get_parameter("body_force_command_topic").as_string();
-  world_frame_id_ = get_node()->get_parameter("world_frame_id").as_string();
-  base_frame_id_ = get_node()->get_parameter("base_frame_id").as_string();
   prediction_horizon_ = std::max(
     1,
     static_cast<int>(get_node()->get_parameter("prediction_horizon").as_int()));
@@ -409,11 +403,6 @@ controller_interface::CallbackReturn Mpc4dofController::on_configure(
     RCLCPP_ERROR(
       get_node()->get_logger(),
       "Mpc4dofController requires non-empty navigator_topic and setpoint_topic");
-    return controller_interface::CallbackReturn::ERROR;
-  }
-
-  if (body_force_controller_name_.empty()) {
-    RCLCPP_ERROR(get_node()->get_logger(), "body_force_controller_name cannot be empty");
     return controller_interface::CallbackReturn::ERROR;
   }
 
@@ -484,11 +473,7 @@ controller_interface::CallbackReturn Mpc4dofController::on_configure(
       last_setpoint_time_ns_.store(get_node()->now().nanoseconds(), std::memory_order_relaxed);
     });
 
-  body_force_pub_ = get_node()->create_publisher<WrenchMsg>(
-    body_force_command_topic_,
-    rclcpp::SystemDefaultsQoS());
-  body_force_rt_pub_ =
-    std::make_shared<realtime_tools::RealtimePublisher<WrenchMsg>>(body_force_pub_);
+  body_force_output_.configure(*get_node(), body_force_command_topic_);
 
   RCLCPP_INFO(get_node()->get_logger(), "Configured Mpc4dofController");
   RCLCPP_INFO(get_node()->get_logger(), "Navigator topic: %s", navigator_topic_.c_str());
@@ -525,10 +510,7 @@ controller_interface::CallbackReturn Mpc4dofController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
   stopSolverThread();
-  if (body_force_rt_pub_ && body_force_rt_pub_->trylock()) {
-    body_force_rt_pub_->msg_ = WrenchMsg{};
-    body_force_rt_pub_->unlockAndPublish();
-  }
+  body_force_output_.send(WrenchMsg{});
   RCLCPP_INFO(get_node()->get_logger(), "Deactivated Mpc4dofController");
   return controller_interface::CallbackReturn::SUCCESS;
 }
@@ -542,15 +524,12 @@ controller_interface::return_type Mpc4dofController::update(
     return controller_interface::return_type::OK;
   }
 
-  if (body_force_rt_pub_ && body_force_rt_pub_->trylock()) {
-    body_force_rt_pub_->msg_.force.x = command->tau[0];
-    body_force_rt_pub_->msg_.force.y = command->tau[1];
-    body_force_rt_pub_->msg_.force.z = command->tau[2];
-    body_force_rt_pub_->msg_.torque.x = 0.0;
-    body_force_rt_pub_->msg_.torque.y = 0.0;
-    body_force_rt_pub_->msg_.torque.z = command->tau[3];
-    body_force_rt_pub_->unlockAndPublish();
-  }
+  WrenchMsg wrench;
+  wrench.force.x = command->tau[0];
+  wrench.force.y = command->tau[1];
+  wrench.force.z = command->tau[2];
+  wrench.torque.z = command->tau[3];
+  body_force_output_.send(wrench);
 
   return controller_interface::return_type::OK;
 }
@@ -840,7 +819,9 @@ void Mpc4dofController::solverLoop()
           fallback_mode_.c_str());
       }
     } else {
-      tau = fallbackCommand(previous_tau_);
+      // Without navigation there is no feedback at all, so the output is zero. A missing
+      // setpoint keeps using the configured fallback.
+      tau = navigator_fresh ? fallbackCommand(previous_tau_) : InputVector::Zero();
       RCLCPP_WARN_THROTTLE(
         get_node()->get_logger(),
         *get_node()->get_clock(),

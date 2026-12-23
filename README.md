@@ -386,3 +386,30 @@ If `ccache` points to a read-only location in a sandbox, use:
 ```bash
 CCACHE_DIR=/tmp/ccache CCACHE_TEMPDIR=/tmp/ccache-tmp colcon build --packages-select sura_controllers
 ```
+
+## Commands between controllers
+
+The controllers are independent. Each one reads its own command topic, so the arbitrator,
+teleop or any other node can write to any of them at any time.
+
+When one controller commands another (for example `position_hold` to `body_velocity`), the
+command is published on the topic as usual and is also passed in memory
+(`command_link.hpp`), so the second controller uses it in the same control cycle. A message
+from another process is always applied for at least one cycle.
+
+This works best when the controllers are loaded from the outermost to the innermost, which
+is the order in which the controller manager updates them:
+
+```yaml
+auv_controllers:
+  - position_hold
+  - body_velocity
+  - depth_hold
+  - stabilize
+  - body_force
+```
+
+Any other order also works, but each inverted pair adds one control cycle of delay.
+
+If navigation stops for more than 0.5 s, the controllers that depend on it command zero and
+log a warning. They resume by themselves when navigation returns.
