@@ -1,12 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
-#include <utility>
+#include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
@@ -58,6 +60,22 @@ public:
     return link;
   }
 
+  // Publishers whose messages also travel through this link.
+  void addWriter(const rmw_gid_t & gid)
+  {
+    std::lock_guard<std::mutex> lock(writers_mutex_);
+    writers_.push_back(gid);
+  }
+
+  bool isWriter(const rmw_gid_t & gid) const
+  {
+    std::lock_guard<std::mutex> lock(writers_mutex_);
+    return std::any_of(
+      writers_.begin(), writers_.end(), [&gid](const rmw_gid_t & writer) {
+        return std::equal(std::begin(writer.data), std::end(writer.data), std::begin(gid.data));
+      });
+  }
+
   void write(const MessageT & message)
   {
     std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
@@ -76,6 +94,9 @@ private:
   // Writers and readers normally run in the same control thread, so it is never contended.
   mutable realtime_tools::prio_inherit_mutex mutex_;
   CommandSample<MessageT> sample_;
+
+  mutable std::mutex writers_mutex_;  // never taken in the control thread
+  std::vector<rmw_gid_t> writers_;
 };
 
 // Command output of a controller: topic plus direct path.
@@ -89,6 +110,7 @@ public:
     realtime_publisher_ =
       std::make_shared<realtime_tools::RealtimePublisher<MessageT>>(publisher_);
     link_ = CommandLink<MessageT>::get(publisher_->get_topic_name());
+    link_->addWriter(publisher_->get_gid());
   }
 
   // Real-time safe.
@@ -111,7 +133,7 @@ private:
 };
 
 // Command input of a controller. The last command received wins, wherever it comes from.
-// A message from another process is always applied for at least one control cycle, even
+// A message from any other publisher is always applied for at least one control cycle, even
 // if an upstream controller is writing on every cycle.
 template<typename MessageT>
 class CommandInput
@@ -119,19 +141,20 @@ class CommandInput
 public:
   void configure(rclcpp_lifecycle::LifecycleNode & node, const std::string & topic)
   {
-    // Publications of this process arrive through the link, so DDS must not deliver them
-    // a second time (and later).
-    rclcpp::SubscriptionOptions options;
-    options.ignore_local_publications = true;
+    const auto resolved_topic =
+      node.get_node_topics_interface()->resolve_topic_name(topic);
+    link_ = CommandLink<MessageT>::get(resolved_topic);
     subscription_ = node.create_subscription<MessageT>(
       topic, rclcpp::SystemDefaultsQoS(),
-      [this](const typename MessageT::SharedPtr message)
+      [this](const typename MessageT::SharedPtr message, const rclcpp::MessageInfo & info)
       {
+        // The commands of the link writers were already read in their own cycle.
+        if (link_->isWriter(info.get_rmw_message_info().publisher_gid)) {
+          return;
+        }
         external_.writeFromNonRT(
           CommandSample<MessageT>{*message, ++received_, commandClockNanoseconds()});
-      },
-      options);
-    link_ = CommandLink<MessageT>::get(subscription_->get_topic_name());
+      });
   }
 
   // Call it from on_activate. Commands received while the controller was inactive are

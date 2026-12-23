@@ -395,7 +395,7 @@ teleop or any other node can write to any of them at any time.
 When one controller commands another (for example `position_hold` to `body_velocity`), the
 command is published on the topic as usual and is also passed in memory
 (`command_link.hpp`), so the second controller uses it in the same control cycle. A message
-from another process is always applied for at least one cycle.
+from any other publisher is always applied for at least one cycle.
 
 This works best when the controllers are loaded from the outermost to the innermost, which
 is the order in which the controller manager updates them:
