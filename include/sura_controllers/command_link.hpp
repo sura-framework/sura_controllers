@@ -144,8 +144,13 @@ public:
     const auto resolved_topic =
       node.get_node_topics_interface()->resolve_topic_name(topic);
     link_ = CommandLink<MessageT>::get(resolved_topic);
-    // The queue also receives the messages of the link writers. With a single place they would
-    // overwrite the external ones before the callback reads them.
+    // The commands of this process arrive through the link, so DDS does not have to deliver
+    // them again. Those of any other process still arrive here.
+    rclcpp::SubscriptionOptions options;
+    options.ignore_local_publications = true;
+    // Not every DDS vendor honours that option, so the queue may also receive the messages of
+    // the link writers. With a single place they would overwrite the external ones before the
+    // callback reads them.
     subscription_ = node.create_subscription<MessageT>(
       topic, rclcpp::SystemDefaultsQoS().keep_last(10),
       [this](const typename MessageT::SharedPtr message, const rclcpp::MessageInfo & info)
@@ -156,7 +161,8 @@ public:
         }
         external_.writeFromNonRT(
           CommandSample<MessageT>{*message, ++received_, commandClockNanoseconds()});
-      });
+      },
+      options);
   }
 
   // Call it from on_activate. Commands received while the controller was inactive are
