@@ -548,7 +548,9 @@ bool PositionHoldController::on_set_chained_mode(bool chained_mode)
   return true;
 }
 
-controller_interface::return_type PositionHoldController::update_reference_from_subscribers()
+controller_interface::return_type PositionHoldController::update_reference_from_subscribers(
+  const rclcpp::Time &,
+  const rclcpp::Duration &)
 {
   auto feedforward_msg = feedforward_buffer_.readFromRT();
   if (feedforward_msg && *feedforward_msg) {
@@ -582,7 +584,7 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
     return controller_interface::return_type::OK;
   }
 
-  update_reference_from_subscribers();
+  update_reference_from_subscribers(time, period);
 
   if (!setpoint_initialized_) {
     setSetpointFromNavigator(*navigator);

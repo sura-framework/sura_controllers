@@ -51,9 +51,9 @@ std::vector<std::string> BodyForceController::extractThrusterJointsFromRos2Contr
     ros2_control = ros2_control->NextSiblingElement("ros2_control"))
   {
     for (
-      const tinyxml2::XMLElement * joint = ros2_control->FirstChildElement("joint");
+      const tinyxml2::XMLElement * joint = ros2_control->FirstChildElement("gpio");
       joint != nullptr;
-      joint = joint->NextSiblingElement("joint"))
+      joint = joint->NextSiblingElement("gpio"))
     {
       const char * joint_name = joint->Attribute("name");
       if (joint_name == nullptr) {
@@ -80,7 +80,7 @@ std::vector<std::string> BodyForceController::extractThrusterJointsFromRos2Contr
   }
 
   if (joint_names.empty()) {
-    throw std::runtime_error("No effort command joints found under <ros2_control>");
+    throw std::runtime_error("No <gpio> with an effort command found under <ros2_control>");
   }
 
   return joint_names;
@@ -234,11 +234,10 @@ BodyForceController::command_interface_configuration() const
   std::vector<std::string> names;
 
   std::vector<std::string> thruster_joints;
-  const auto robot_description_parameter = get_node()->get_parameter("robot_description");
-  if (robot_description_parameter.get_type() == rclcpp::ParameterType::PARAMETER_STRING) {
+  const std::string & robot_description = get_robot_description();
+  if (!robot_description.empty()) {
     try {
-      thruster_joints = extractThrusterJointsFromRos2Control(
-        robot_description_parameter.as_string());
+      thruster_joints = extractThrusterJointsFromRos2Control(robot_description);
     } catch (const std::exception & e) {
       RCLCPP_ERROR(
         get_node()->get_logger(),
@@ -272,8 +271,7 @@ controller_interface::CallbackReturn BodyForceController::on_configure(
   wrench_output_topic_ = get_node()->get_parameter("wrench_output_topic").as_string();
   base_link_ = get_node()->get_parameter("base_link").as_string();
 
-  const std::string robot_description =
-    get_node()->get_parameter("robot_description").as_string();
+  const std::string & robot_description = get_robot_description();
 
   if (robot_description.empty()) {
     RCLCPP_ERROR(get_node()->get_logger(), "robot_description is empty");
@@ -420,7 +418,12 @@ controller_interface::CallbackReturn BodyForceController::on_deactivate(
   debug_stats_.deactivate();
 
   for (auto & command_interface : command_interfaces_) {
-    command_interface.set_value(0.0);
+    if (!command_interface.set_value(0.0)) {
+      RCLCPP_ERROR(
+        get_node()->get_logger(),
+        "Could not write the zero command of '%s'",
+        command_interface.get_name().c_str());
+    }
   }
 
   return controller_interface::CallbackReturn::SUCCESS;
@@ -454,7 +457,9 @@ bool BodyForceController::on_set_chained_mode(bool chained_mode)
   return true;
 }
 
-controller_interface::return_type BodyForceController::update_reference_from_subscribers()
+controller_interface::return_type BodyForceController::update_reference_from_subscribers(
+  const rclcpp::Time &,
+  const rclcpp::Duration &)
 {
   const WrenchMsg * wrench_msg = command_input_.read();
   if (wrench_msg) {
@@ -496,7 +501,14 @@ controller_interface::return_type BodyForceController::update_and_write_commands
   }
 
   for (int i = 0; i < thruster_forces_.size(); ++i) {
-    command_interfaces_[i].set_value(thruster_forces_(i));
+    if (!command_interfaces_[i].set_value(thruster_forces_(i))) {
+      RCLCPP_WARN_THROTTLE(
+        get_node()->get_logger(),
+        *get_node()->get_clock(),
+        2000,
+        "Could not write the command of '%s'",
+        command_interfaces_[i].get_name().c_str());
+    }
   }
 
   if (output_rt_pub_ && output_pub_->get_subscription_count() > 0 &&

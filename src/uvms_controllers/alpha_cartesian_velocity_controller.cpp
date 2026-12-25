@@ -96,6 +96,9 @@ controller_interface::CallbackReturn AlphaCartesianVelocityController::on_config
 {
   command_topic_ = get_node()->get_parameter("command_topic").as_string();
   robot_description_ = get_node()->get_parameter("robot_description").as_string();
+  if (robot_description_.empty()) {
+    robot_description_ = get_robot_description();
+  }
   robot_description_source_node_ =
     get_node()->get_parameter("robot_description_source_node").as_string();
   robot_description_wait_timeout_sec_ =
@@ -330,7 +333,14 @@ controller_interface::return_type AlphaCartesianVelocityController::update(
   }
 
   for (std::size_t i = 0; i < command_interfaces_.size(); ++i) {
-    command_interfaces_[i].set_value(clampJointVelocity(joints_[i], command_by_joint[i]));
+    if (!command_interfaces_[i].set_value(clampJointVelocity(joints_[i], command_by_joint[i]))) {
+      RCLCPP_WARN_THROTTLE(
+        get_node()->get_logger(),
+        *get_node()->get_clock(),
+        2000,
+        "Could not write the command of '%s'",
+        command_interfaces_[i].get_name().c_str());
+    }
   }
 
   return controller_interface::return_type::OK;
@@ -439,7 +449,8 @@ bool AlphaCartesianVelocityController::fillChainPositions(
       return false;
     }
 
-    const double value = state_interfaces_[static_cast<std::size_t>(idx)].get_value();
+    const double value = state_interfaces_[static_cast<std::size_t>(idx)].get_optional().value_or(
+      std::numeric_limits<double>::quiet_NaN());
     if (!std::isfinite(value)) {
       RCLCPP_WARN_THROTTLE(
         get_node()->get_logger(),
@@ -757,7 +768,12 @@ void AlphaCartesianVelocityController::resetLinearPoseHold()
 void AlphaCartesianVelocityController::writeZeroCommands()
 {
   for (auto & command_interface : command_interfaces_) {
-    command_interface.set_value(0.0);
+    if (!command_interface.set_value(0.0)) {
+      RCLCPP_ERROR(
+        get_node()->get_logger(),
+        "Could not write the zero command of '%s'",
+        command_interface.get_name().c_str());
+    }
   }
 }
 

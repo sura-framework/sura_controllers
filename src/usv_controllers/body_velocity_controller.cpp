@@ -217,7 +217,9 @@ bool BodyVelocityController::on_set_chained_mode(bool chained_mode)
   return true;
 }
 
-controller_interface::return_type BodyVelocityController::update_reference_from_subscribers()
+controller_interface::return_type BodyVelocityController::update_reference_from_subscribers(
+  const rclcpp::Time &,
+  const rclcpp::Duration &)
 {
   const TwistMsg * setpoint_msg = setpoint_input_.read();
   if (setpoint_msg) {

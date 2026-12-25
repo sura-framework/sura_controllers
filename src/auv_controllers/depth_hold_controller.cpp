@@ -588,7 +588,9 @@ bool DepthHoldController::on_set_chained_mode(bool chained_mode)
   return true;
 }
 
-controller_interface::return_type DepthHoldController::update_reference_from_subscribers()
+controller_interface::return_type DepthHoldController::update_reference_from_subscribers(
+  const rclcpp::Time &,
+  const rclcpp::Duration &)
 {
   const WrenchMsg * feedforward_msg = feedforward_input_.read();
   if (!feedforward_msg) {
