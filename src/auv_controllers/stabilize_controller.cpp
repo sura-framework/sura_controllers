@@ -159,7 +159,7 @@ controller_interface::CallbackReturn StabilizeController::on_configure(
     rclcpp::SystemDefaultsQoS());
   setpoint_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<Vector3Msg>>(setpoint_pub_);
-  body_force_output_.configure(*get_node(), body_force_command_topic_);
+  body_force_output_.configure(*this, body_force_command_topic_, update_turn_);
   output_pub_ = get_node()->create_publisher<WrenchMsg>(
     output_topic_,
     rclcpp::SystemDefaultsQoS());
@@ -265,12 +265,14 @@ controller_interface::CallbackReturn StabilizeController::on_activate(
     ki_yaw_,
     kd_yaw_);
 
+  update_turn_->activate();
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 controller_interface::CallbackReturn StabilizeController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
+  update_turn_->deactivate();
   roll_pid_ = AxisPidState{};
   pitch_pid_ = AxisPidState{};
   yaw_pid_ = AxisPidState{};
@@ -496,10 +498,14 @@ bool StabilizeController::on_set_chained_mode(bool chained_mode)
 }
 
 controller_interface::return_type StabilizeController::update_reference_from_subscribers(
-  const rclcpp::Time &,
-  const rclcpp::Duration &)
+  const rclcpp::Time & time,
+  const rclcpp::Duration & period)
 {
-  const WrenchMsg * feedforward_msg = feedforward_input_.read();
+  if (update_turn_->passed()) {
+    return controller_interface::return_type::OK;
+  }
+
+  const WrenchMsg * feedforward_msg = feedforward_input_.read(*this, time, period);
   if (!feedforward_msg) {
     return controller_interface::return_type::OK;
   }
@@ -518,6 +524,11 @@ controller_interface::return_type StabilizeController::update_and_write_commands
   const rclcpp::Time &,
   const rclcpp::Duration & period)
 {
+  if (update_turn_->passed()) {
+    return update_turn_->finish();
+  }
+  update_turn_->start();
+
   const auto update_start = debug_stats_.start();
   std::lock_guard<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
   const NavigatorMsg * navigator = navigation_.read();

@@ -178,6 +178,7 @@ private:
 
   rclcpp::Subscription<NavigatorMsg>::SharedPtr navigator_sub_;
   rclcpp::Subscription<PoseStampedMsg>::SharedPtr setpoint_sub_;
+  std::shared_ptr<UpdateTurn> update_turn_{std::make_shared<UpdateTurn>()};
   CommandOutput<WrenchMsg> body_force_output_;
 
   realtime_tools::RealtimeBuffer<std::shared_ptr<NavigatorMsg>> navigator_buffer_;

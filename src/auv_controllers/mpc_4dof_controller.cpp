@@ -473,7 +473,7 @@ controller_interface::CallbackReturn Mpc4dofController::on_configure(
       last_setpoint_time_ns_.store(get_node()->now().nanoseconds(), std::memory_order_relaxed);
     });
 
-  body_force_output_.configure(*get_node(), body_force_command_topic_);
+  body_force_output_.configure(*this, body_force_command_topic_, update_turn_);
 
   RCLCPP_INFO(get_node()->get_logger(), "Configured Mpc4dofController");
   RCLCPP_INFO(get_node()->get_logger(), "Navigator topic: %s", navigator_topic_.c_str());
@@ -503,12 +503,14 @@ controller_interface::CallbackReturn Mpc4dofController::on_activate(
   solver_thread_ = std::thread(&Mpc4dofController::solverLoop, this);
 
   RCLCPP_INFO(get_node()->get_logger(), "Activated Mpc4dofController");
+  update_turn_->activate();
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 controller_interface::CallbackReturn Mpc4dofController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
+  update_turn_->deactivate();
   stopSolverThread();
   body_force_output_.send(WrenchMsg{});
   RCLCPP_INFO(get_node()->get_logger(), "Deactivated Mpc4dofController");
@@ -519,6 +521,11 @@ controller_interface::return_type Mpc4dofController::update(
   const rclcpp::Time &,
   const rclcpp::Duration &)
 {
+  if (update_turn_->passed()) {
+    return update_turn_->finish();
+  }
+  update_turn_->start();
+
   const Command * command = command_buffer_.readFromRT();
   if (command == nullptr) {
     return controller_interface::return_type::OK;

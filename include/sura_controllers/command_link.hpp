@@ -16,6 +16,8 @@
 #include "realtime_tools/realtime_buffer.hpp"
 #include "realtime_tools/realtime_publisher.hpp"
 
+#include "sura_controllers/update_turn.hpp"
+
 namespace sura_controllers
 {
 
@@ -25,7 +27,8 @@ namespace sura_controllers
 // What these classes add is a direct path in memory for the commands that travel between
 // two controllers of the same controller_manager. The upstream controller still publishes
 // its topic, but the downstream one reads the value in the same control cycle instead of
-// waiting for the message to go through DDS and the executor.
+// waiting for the message to go through DDS and the executor. Before reading it, the
+// downstream controller lets the upstream one update (update_turn.hpp).
 
 template<typename MessageT>
 struct CommandSample
@@ -76,6 +79,52 @@ public:
       });
   }
 
+  // Controllers that write to this link.
+  void addTurn(const std::shared_ptr<UpdateTurn> & turn)
+  {
+    std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
+    turns_.erase(
+      std::remove_if(
+        turns_.begin(), turns_.end(), [&turn](const std::weak_ptr<UpdateTurn> & other) {
+          const auto locked = other.lock();
+          return !locked || locked == turn;
+        }),
+      turns_.end());
+    turns_.push_back(turn);
+  }
+
+  // Update the active writers that have not run yet in this control cycle.
+  void runWriters(
+    const controller_interface::ControllerInterfaceBase & reader,
+    const rclcpp::Time & time, const rclcpp::Duration & period)
+  {
+    for (std::size_t index = 0; ; ++index) {
+      std::shared_ptr<UpdateTurn> turn;
+      {
+        // Not held during the update: that controller writes to this link.
+        std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
+        if (index >= turns_.size()) {
+          return;
+        }
+        turn = turns_[index].lock();
+      }
+      if (turn) {
+        turn->runBefore(reader, time, period);
+      }
+    }
+  }
+
+  // Call it when the reader is activated: what the writers did until then does not count.
+  void restartTurns()
+  {
+    std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
+    for (const auto & weak_turn : turns_) {
+      if (const auto turn = weak_turn.lock()) {
+        turn->restart();
+      }
+    }
+  }
+
   void write(const MessageT & message)
   {
     std::lock_guard<realtime_tools::prio_inherit_mutex> lock(mutex_);
@@ -94,6 +143,7 @@ private:
   // Writers and readers normally run in the same control thread, so it is never contended.
   mutable realtime_tools::prio_inherit_mutex mutex_;
   CommandSample<MessageT> sample_;
+  std::vector<std::weak_ptr<UpdateTurn>> turns_;
 
   mutable std::mutex writers_mutex_;  // never taken in the control thread
   std::vector<rmw_gid_t> writers_;
@@ -104,13 +154,18 @@ template<typename MessageT>
 class CommandOutput
 {
 public:
-  void configure(rclcpp_lifecycle::LifecycleNode & node, const std::string & topic)
+  void configure(
+    controller_interface::ControllerInterfaceBase & controller, const std::string & topic,
+    const std::shared_ptr<UpdateTurn> & turn)
   {
+    auto & node = *controller.get_node();
+    turn->configure(controller);
     publisher_ = node.create_publisher<MessageT>(topic, rclcpp::SystemDefaultsQoS());
     realtime_publisher_ =
       std::make_shared<realtime_tools::RealtimePublisher<MessageT>>(publisher_);
     link_ = CommandLink<MessageT>::get(publisher_->get_topic_name());
     link_->addWriter(publisher_->get_gid());
+    link_->addTurn(turn);
   }
 
   // Real-time safe.
@@ -163,13 +218,17 @@ public:
   // sorted by arrival time.
   void activate()
   {
+    if (link_) {
+      link_->restartTurns();
+    }
     just_activated_ = true;
   }
 
-  // Forget every command received so far.
+  // Forget every command received so far. It can replace activate() in on_activate.
   void clear()
   {
     if (link_) {
+      link_->restartTurns();
       seen_external_ = external_.readFromRT()->sequence;
       seen_local_ = link_->read().sequence;
     }
@@ -177,12 +236,17 @@ public:
     just_activated_ = false;
   }
 
-  // Real-time safe. Returns nullptr until the first command arrives.
-  const MessageT * read()
+  // Real-time safe. Returns nullptr until the first command arrives. `reader` is the
+  // controller that calls it, with the arguments of its update.
+  const MessageT * read(
+    const controller_interface::ControllerInterfaceBase & reader,
+    const rclcpp::Time & time, const rclcpp::Duration & period)
   {
     if (!link_) {
       return nullptr;
     }
+
+    link_->runWriters(reader, time, period);
 
     const CommandSample<MessageT> & external = *external_.readFromRT();
     const CommandSample<MessageT> local = link_->read();

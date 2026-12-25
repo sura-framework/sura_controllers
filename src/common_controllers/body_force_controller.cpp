@@ -458,10 +458,10 @@ bool BodyForceController::on_set_chained_mode(bool chained_mode)
 }
 
 controller_interface::return_type BodyForceController::update_reference_from_subscribers(
-  const rclcpp::Time &,
-  const rclcpp::Duration &)
+  const rclcpp::Time & time,
+  const rclcpp::Duration & period)
 {
-  const WrenchMsg * wrench_msg = command_input_.read();
+  const WrenchMsg * wrench_msg = command_input_.read(*this, time, period);
   if (wrench_msg) {
     reference_interfaces_[0] = wrench_msg->force.x;
     reference_interfaces_[1] = wrench_msg->force.y;

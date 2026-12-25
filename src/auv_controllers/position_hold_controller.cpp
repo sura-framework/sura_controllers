@@ -188,7 +188,7 @@ controller_interface::CallbackReturn PositionHoldController::on_configure(
     rclcpp::SystemDefaultsQoS());
   setpoint_rt_pub_ =
     std::make_shared<realtime_tools::RealtimePublisher<PoseStampedMsg>>(setpoint_pub_);
-  body_velocity_output_.configure(*get_node(), body_velocity_setpoint_topic_);
+  body_velocity_output_.configure(*this, body_velocity_setpoint_topic_, update_turn_);
   output_pub_ = get_node()->create_publisher<TwistMsg>(
     output_topic_,
     rclcpp::SystemDefaultsQoS());
@@ -251,12 +251,14 @@ controller_interface::CallbackReturn PositionHoldController::on_activate(
     std::numeric_limits<double>::quiet_NaN());
   body_velocity_output_.send(TwistMsg{});
 
+  update_turn_->activate();
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 controller_interface::CallbackReturn PositionHoldController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
+  update_turn_->deactivate();
   resetPidStates();
   current_feedforward_ = TwistMsg{};
   current_reposition_feedforward_ = TwistMsg{};
@@ -552,6 +554,10 @@ controller_interface::return_type PositionHoldController::update_reference_from_
   const rclcpp::Time &,
   const rclcpp::Duration &)
 {
+  if (update_turn_->passed()) {
+    return controller_interface::return_type::OK;
+  }
+
   auto feedforward_msg = feedforward_buffer_.readFromRT();
   if (feedforward_msg && *feedforward_msg) {
     current_feedforward_ = *(*feedforward_msg);
@@ -569,6 +575,11 @@ controller_interface::return_type PositionHoldController::update_and_write_comma
   const rclcpp::Time & time,
   const rclcpp::Duration & period)
 {
+  if (update_turn_->passed()) {
+    return update_turn_->finish();
+  }
+  update_turn_->start();
+
   const auto update_start = debug_stats_.start();
   std::lock_guard<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
   const NavigatorMsg * navigator = navigation_.read();

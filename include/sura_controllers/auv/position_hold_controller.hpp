@@ -117,6 +117,7 @@ private:
   rclcpp::Publisher<TwistMsg>::SharedPtr output_pub_;
   rclcpp::Publisher<Float64MultiArrayMsg>::SharedPtr pid_terms_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<PoseStampedMsg>> setpoint_rt_pub_;
+  std::shared_ptr<UpdateTurn> update_turn_{std::make_shared<UpdateTurn>()};
   CommandOutput<TwistMsg> body_velocity_output_;
   std::shared_ptr<realtime_tools::RealtimePublisher<TwistMsg>> output_rt_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>> pid_terms_rt_pub_;

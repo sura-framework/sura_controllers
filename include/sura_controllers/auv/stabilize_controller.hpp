@@ -106,6 +106,7 @@ private:
   rclcpp::Publisher<WrenchMsg>::SharedPtr output_pub_;
   rclcpp::Publisher<Float64MultiArrayMsg>::SharedPtr pid_terms_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Vector3Msg>> setpoint_rt_pub_;
+  std::shared_ptr<UpdateTurn> update_turn_{std::make_shared<UpdateTurn>()};
   CommandOutput<WrenchMsg> body_force_output_;
   std::shared_ptr<realtime_tools::RealtimePublisher<WrenchMsg>> output_rt_pub_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Float64MultiArrayMsg>> pid_terms_rt_pub_;

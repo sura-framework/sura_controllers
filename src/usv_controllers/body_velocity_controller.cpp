@@ -112,7 +112,7 @@ controller_interface::CallbackReturn BodyVelocityController::on_configure(
 
   navigation_.configure(*get_node(), navigator_topic_);
 
-  feedforward_output_.configure(*get_node(), feedforward_topic_);
+  feedforward_output_.configure(*this, feedforward_topic_, update_turn_);
   output_pub_ = get_node()->create_publisher<WrenchMsg>(
     output_topic_, rclcpp::SystemDefaultsQoS());
   output_rt_pub_ =
@@ -167,12 +167,14 @@ controller_interface::CallbackReturn BodyVelocityController::on_activate(
     reference_interfaces_.end(),
     std::numeric_limits<double>::quiet_NaN());
 
+  update_turn_->activate();
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 controller_interface::CallbackReturn BodyVelocityController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
+  update_turn_->deactivate();
   integral_u_ = 0.0;
   integral_r_ = 0.0;
   prev_error_u_ = 0.0;
@@ -218,10 +220,14 @@ bool BodyVelocityController::on_set_chained_mode(bool chained_mode)
 }
 
 controller_interface::return_type BodyVelocityController::update_reference_from_subscribers(
-  const rclcpp::Time &,
-  const rclcpp::Duration &)
+  const rclcpp::Time & time,
+  const rclcpp::Duration & period)
 {
-  const TwistMsg * setpoint_msg = setpoint_input_.read();
+  if (update_turn_->passed()) {
+    return controller_interface::return_type::OK;
+  }
+
+  const TwistMsg * setpoint_msg = setpoint_input_.read(*this, time, period);
   if (setpoint_msg) {
     reference_interfaces_[0] = setpoint_msg->linear.x;
     reference_interfaces_[1] = setpoint_msg->angular.z;
@@ -279,6 +285,11 @@ controller_interface::return_type BodyVelocityController::update_and_write_comma
   const rclcpp::Time &,
   const rclcpp::Duration & period)
 {
+  if (update_turn_->passed()) {
+    return update_turn_->finish();
+  }
+  update_turn_->start();
+
   const auto update_start = debug_stats_.start();
   std::lock_guard<realtime_tools::prio_inherit_mutex> lock(gains_mutex_);
   const NavigatorMsg * navigator = navigation_.read();

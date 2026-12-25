@@ -1,6 +1,6 @@
 # sura_controllers
 
-ROS 2 Humble controllers for SURA vehicles.
+ROS 2 Jazzy controllers for SURA vehicles.
 
 This package merges the previous AUV and USV controller plugins into one package:
 
@@ -125,7 +125,7 @@ Convert a desired body wrench into individual thruster effort commands.
 How it works:
 
 - Reads `robot_description`
-- Parses thruster joints from the `<ros2_control>` section
+- Parses the thrusters (`<gpio>` with an `effort` command) from the `<ros2_control>` section
 - Finds each thruster pose relative to `base_link`
 - Builds the thruster allocation matrix
 - Computes the pseudoinverse once during configure
@@ -397,19 +397,11 @@ command is published on the topic as usual and is also passed in memory
 (`command_link.hpp`), so the second controller uses it in the same control cycle. A message
 from any other publisher is always applied for at least one cycle.
 
-This works best when the controllers are loaded from the outermost to the innermost, which
-is the order in which the controller manager updates them:
-
-```yaml
-auv_controllers:
-  - position_hold
-  - body_velocity
-  - depth_hold
-  - stabilize
-  - body_force
-```
-
-Any other order also works, but each inverted pair adds one control cycle of delay.
+Since Jazzy, the controller manager does not update the controllers in the order in which they
+were loaded. That order does not matter here: before reading its command, a controller asks the
+one that writes it to update, if it has not run yet in that cycle (`update_turn.hpp`). Each
+controller still runs once per cycle. It needs both controllers at the same `update_rate`;
+otherwise the command can wait for the next cycle.
 
 If navigation stops for more than 0.5 s, the controllers that depend on it command zero and
 log a warning. They resume by themselves when navigation returns.
