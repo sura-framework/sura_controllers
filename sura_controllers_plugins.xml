@@ -52,7 +52,7 @@
     name="sura_controllers/auv/Mpc4dofController"
     type="sura_controllers::auv::Mpc4dofController"
     base_class_type="controller_interface::ControllerInterface">
-    <description>AUV 4DOF chained MPC controller for x, y, z, and yaw wrench references</description>
+    <description>AUV 4DOF MPC controller for x, y, z, and yaw. It also keeps roll and pitch level</description>
   </class>
 
   <class

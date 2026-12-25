@@ -242,16 +242,33 @@ Output:
 
 Purpose:
 
-Compute 4-DoF wrench references for `x`, `y`, `z`, and yaw using MPC.
+Hold or track a pose in `x`, `y`, `z`, and yaw with a linear MPC. It replaces the whole
+`position_hold -> body_velocity -> depth_hold` chain, so only `body_force` runs with it. The
+`HOLD_POSITION_MPC` control mode of `sura_actions` activates both.
 
 Input:
 
-- pose references
+- pose references (`geometry_msgs/msg/PoseStamped`)
 - navigator state
 
 Output:
 
-- body wrench references for `BodyForceController`
+- wrench command topic of `BodyForceController`
+
+How it works:
+
+- A separate thread solves the MPC at `mpc_rate`; the update loop never waits for it
+- The model includes damping, surge and sway coupling when turning, and an estimate of the
+  external disturbance, so currents do not leave a constant error
+- A PID keeps roll and pitch level, with the same gains as `StabilizeController`
+- Until the first reference arrives, it holds the pose it had when it was activated
+- Without recent navigation (`navigator_timeout`) the wrench is zero. If references stop
+  arriving (`setpoint_timeout`), the horizontal, vertical and yaw wrench is zero and roll and
+  pitch stay level
+- With `debug.enabled`, the `debug.topic` topic reports how long the solver takes
+
+The solver is [DAQP](https://github.com/darnstrom/daqp) 0.12.1 (MIT), included in
+[`third_party/daqp`](third_party/daqp).
 
 ## USV Controllers
 
